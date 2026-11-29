@@ -20,3 +20,15 @@ notice present in downloaded archives. Before sharing archives, installed tools,
 containers, caches or linked Wasm outputs, follow [LICENSE-REVIEW.md](LICENSE-REVIEW.md).
 The Wasmtime executable also incorporates third-party Rust dependencies; the
 review records selected exact-version license evidence and the remaining inventory gap.
+
+## Rust installer additions (v0.2.0 experimental)
+
+Rustup 1.29.2 and Rust 1.99.1 (compiler, Cargo and standard libraries) are
+obtained from the official Rust distribution server by user-initiated download.
+See the [Rust licensing policy](https://rust-lang.org/policies/licenses/),
+[Rustup project terms](https://github.com/rust-lang/rustup) and
+[Rust project license/copyright files](https://github.com/rust-lang/rust).
+The projects are generally dual MIT/Apache-2.0 licensed, with component-specific
+terms and third-party notices. This source-only index does not clear binary or
+linked-Wasm redistribution; preserve installed notices and review exact-version
+component inventories before sharing any downloaded or compiled binary.

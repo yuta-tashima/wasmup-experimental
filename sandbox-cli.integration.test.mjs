@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync, copyFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sandboxToolchain } from './sandbox-toolchain.mjs';
@@ -10,8 +10,8 @@ import { detect, commandAvailable } from './cli.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const pins = JSON.parse(readFileSync(join(root, 'scripts', 'official-pins.json'), 'utf8'));
-function invoke(args, cwd = root) {
-  const result = spawnSync(process.execPath, [join(root, 'cli.mjs'), ...args], {
+function invoke(args, cwd = root, checkout = root) {
+  const result = spawnSync(process.execPath, [join(checkout, 'cli.mjs'), ...args], {
     cwd, encoding: 'utf8', timeout: 60000, env: { ...process.env, PATH: '', Path: '' },
   });
   assert.ifError(result.error);
@@ -76,10 +76,22 @@ test('real installed sandbox: doctor, source run, build, module run, repeated ou
   const digest = file => createHash('sha256').update(readFileSync(file)).digest('hex');
   const preserved = [join(directory, 'result.json'), join(directory, 'workspace', 'hello.wasm')];
   const hashes = preserved.map(digest);
-  const snapshotDist = () => existsSync(join(root, 'dist'))
-    ? readdirSync(join(root, 'dist')).map(name => [name, digest(join(root, 'dist', name))]) : null;
+  // Isolate the CLI checkout so concurrent development-mode builds cannot
+  // affect the assertion that selected mode preserves dist.
+  const base = join(root, '.sandbox', 'workspace');
+  mkdirSync(base, { recursive: true });
+  const checkout = mkdtempSync(join(base, 'selected-cli-checkout-'));
+  mkdirSync(join(checkout, 'scripts'));
+  for (const name of ['cli.mjs', 'adapters.mjs', 'sandbox-toolchain.mjs', 'windows-user.mjs', 'scripts/official-pins.json']) {
+    copyFileSync(join(root, name), join(checkout, name));
+  }
+  mkdirSync(join(checkout, 'dist'));
+  writeFileSync(join(checkout, 'dist', 'sentinel.wasm'), 'preserve');
+  const snapshotDist = () => existsSync(join(checkout, 'dist'))
+    ? readdirSync(join(checkout, 'dist')).map(name => [name, digest(join(checkout, 'dist', name))]) : null;
   const distBefore = snapshotDist();
-  const doctor = invoke(['--toolchain-root', directory, 'doctor']);
+  const runSelected = (args, cwd = checkout) => invoke(args, cwd, checkout);
+  const doctor = runSelected(['--toolchain-root', directory, 'doctor']);
   assert.equal(doctor.status, 0, doctor.stderr);
   for (const name of ['clang', 'clang++', 'wasmtime']) assert.ok(doctor.stdout.includes(name + ': available (' + directory));
   assert.match(doctor.stdout, /rustc: missing/);
@@ -87,7 +99,7 @@ test('real installed sandbox: doctor, source run, build, module run, repeated ou
   assert.doesNotMatch(doctor.stdout, /\.toolchains/);
   for (const [source, expected, stem] of [['hello.c', 'Hello from WASMUP', 'hello'], ['hello_cpp.cpp', 'Hello from C++ WASMUP', 'hello_cpp']]) {
     for (const action of ['run', 'build']) {
-      const result = invoke([action, join(root, source), '--toolchain-root', directory], join(directory, 'workspace'));
+      const result = runSelected([action, join(root, source), '--toolchain-root', directory], join(directory, 'workspace'));
       assert.equal(result.status, 0, result.stdout + result.stderr);
       if (action === 'run') assert.ok(result.stdout.trim().endsWith(expected));
       const artifact = result.stdout.match(/Built: (.+)/)?.[1].trim();
@@ -95,13 +107,13 @@ test('real installed sandbox: doctor, source run, build, module run, repeated ou
       assert.match(relative(join(directory, 'workspace'), artifact), /^cli-[^\\/]+[\\/][^\\/]+\.wasm$/);
       assert.equal(relative(join(directory, 'workspace'), artifact).split(/[\\/]/)[1], stem + '.wasm');
       preserved.push(artifact); hashes.push(digest(artifact));
-      const module = invoke(['--toolchain-root', directory, 'run', artifact]);
+      const module = runSelected(['--toolchain-root', directory, 'run', artifact]);
       assert.equal(module.status, 0, module.stderr);
       assert.equal(module.stdout.trim(), expected);
       t.diagnostic('Retained CLI artifact: ' + artifact);
     }
   }
-  const unsupported = invoke(['--toolchain-root', directory, 'run', join(root, 'hello.rs')]);
+  const unsupported = runSelected(['--toolchain-root', directory, 'run', join(root, 'hello.rs')]);
   assert.equal(unsupported.status, 3);
   assert.match(unsupported.stderr, /Required compiler missing: rustc/);
   assert.deepEqual(preserved.map(digest), hashes);

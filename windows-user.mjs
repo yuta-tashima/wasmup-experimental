@@ -1,46 +1,63 @@
 import { lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
-import { sandboxToolchain } from './sandbox-toolchain.mjs';
+import { sandboxToolchain, withRust } from './sandbox-toolchain.mjs';
 
 const quote = value => "'" + value.replaceAll("'", "''") + "'";
 
 export function userSelection(file) {
-  if (process.platform !== 'win32') throw new Error('User selection requires Windows');
+  if (!['win32', 'linux', 'darwin'].includes(process.platform)) throw new Error('Unsupported selection host');
   const config = JSON.parse(readFileSync(file, 'utf8'));
   if (config.version !== 1 || typeof config.toolchainRoot !== 'string' || !isAbsolute(config.toolchainRoot)) {
     throw new Error('Invalid user selection');
   }
   const selected = sandboxToolchain(config.toolchainRoot);
-  if (selected.platform) throw new Error('Select a Windows install');
+  const expected = process.platform === 'win32' ? undefined : process.platform === 'linux' ? 'linux-x64' : 'macos-arm64';
+  if (selected.platform !== expected) throw new Error('Selection does not match this host');
+  if (config.rustRoot !== undefined) {
+    if (typeof config.rustRoot !== 'string' || !isAbsolute(config.rustRoot)) throw new Error('Invalid Rust selection');
+    return withRust(selected, config.rustRoot);
+  }
   return selected;
 }
 
 export function setupUser(args, cli) {
-  if (process.platform !== 'win32') throw new Error('User setup requires Windows');
-  if (![1, 3].includes(args.length) || (args.length === 3 && args[1] !== '--user-directory')) {
-    throw new Error('Usage: setup-user <successful-run> [--user-directory <fresh-directory>]');
+  if (!['win32', 'linux', 'darwin'].includes(process.platform)) throw new Error('Unsupported setup host');
+  const windows = process.platform === 'win32';
+  if (!windows && process.getuid() === 0) throw new Error('Run as a standard user, not root');
+  const usage = 'Usage: setup-user <successful-run> [--rust-root <rust-run>] [--user-directory <fresh-directory>]';
+  if (![1, 3, 5].includes(args.length) || !args[0] || args[0].startsWith('--')) throw new Error(usage);
+  const options = new Map();
+  for (let i = 1; i < args.length; i += 2) {
+    if (!['--rust-root', '--user-directory'].includes(args[i]) || options.has(args[i]) || !args[i+1] || args[i+1].startsWith('--')) throw new Error(usage);
+    options.set(args[i], args[i+1]);
   }
-  const selected = sandboxToolchain(args[0]);
-  if (selected.platform) throw new Error('Select a Windows install');
-  const destination = args.length === 3 ? args[2] : process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, 'WASMUP');
-  if (!destination || !isAbsolute(destination)) throw new Error('User directory must be an absolute path (or set LOCALAPPDATA)');
+  let selected = sandboxToolchain(args[0]);
+  const expected = windows ? undefined : process.platform === 'linux' ? 'linux-x64' : 'macos-arm64';
+  if (selected.platform !== expected) throw new Error('Selection does not match this host');
+  if (options.has('--rust-root')) selected = withRust(selected, options.get('--rust-root'));
+  const destination = options.get('--user-directory') ?? (windows && process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, 'WASMUP'));
+  if (!destination || !isAbsolute(destination)) throw new Error('User directory must be an absolute path' + (windows ? ' (or set LOCALAPPDATA)' : ' (--user-directory required)'));
   const directory = resolve(destination);
   // Require an existing ordinary parent chain and an entirely new destination.
   for (let path = dirname(directory); ; path = dirname(path)) {
     const stat = lstatSync(path);
-    if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error('Redirected user directory ancestor rejected: ' + path);
+    if (!stat.isDirectory() || stat.isSymbolicLink() || (!windows && (stat.mode & 0o022))) throw new Error('Unsafe user directory ancestor rejected: ' + path);
     if (dirname(path) === path) break;
   }
   const config = join(directory, 'selection.json');
-  const activate = join(directory, 'activate.ps1');
-  const script = `# Dot-source in each PowerShell session. No PATH/profile changes.\r\n` +
+  const activate = join(directory, windows ? 'activate.ps1' : 'activate.sh');
+  const shellQuote = value => "'" + value.replaceAll("'", "'\"'\"'") + "'";
+  const script = windows ? `# Dot-source in each PowerShell session. No PATH/profile changes.\r\n` +
     `if (Get-Command wasmup -ErrorAction SilentlyContinue) { throw 'A wasmup command already exists; no command replaced.' }\r\n` +
-    `function global:wasmup {\r\n  & ${quote(process.execPath)} ${quote(cli)} --selection-file ${quote(config)} @args\r\n}\r\n`;
-  mkdirSync(directory); // EEXIST, including dangling links: never reuse/overwrite.
-  writeFileSync(config, JSON.stringify({ version: 1, toolchainRoot: selected.root }, null, 2) + '\n', { flag: 'wx' });
+    `function global:wasmup {\r\n  & ${quote(process.execPath)} ${quote(cli)} --selection-file ${quote(config)} @args\r\n}\r\n` :
+    `# Source in each shell session. No PATH/profile changes.\n` +
+    `if command -v wasmup >/dev/null 2>&1; then\n  echo 'A wasmup command already exists; no command replaced.' >&2\n  return 1\nfi\n` +
+    `wasmup() {\n  ${shellQuote(process.execPath)} ${shellQuote(cli)} --selection-file ${shellQuote(config)} "$@"\n}\n`;
+  mkdirSync(directory, { mode: 0o700 }); // EEXIST, including dangling links: never reuse/overwrite.
+  writeFileSync(config, JSON.stringify({ version: 1, toolchainRoot: selected.root, ...(selected.rust ? { rustRoot: selected.rust.root } : {}) }, null, 2) + '\n', { flag: 'wx' });
   // BOM keeps non-ASCII paths readable by Windows PowerShell 5.1.
-  writeFileSync(activate, '\uFEFF' + script, { flag: 'wx' });
+  writeFileSync(activate, (windows ? '\uFEFF' : '') + script, { flag: 'wx' });
   console.log('Selected: ' + selected.root);
-  console.log('Activate in each PowerShell session:\n. ' + quote(activate));
+  console.log('Activate in each shell session:\n. ' + (windows ? quote(activate) : shellQuote(activate)));
   return 0;
 }

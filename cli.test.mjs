@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { detect, main } from './cli.mjs';
+import { detect, main, rustTargetAvailable } from './cli.mjs';
 test('C adapter', () => assert.equal(detect('hello.c').compiler, 'clang'));
 test('C++ adapter', () => assert.equal(detect('hello.cpp').compiler, 'clang++'));
 test('C++ detection preserves literal arguments and Preview 1 target', () => {
@@ -17,3 +17,36 @@ test('TinyGo adapter', () => assert.equal(detect('hello.go').compiler, 'tinygo')
 test('unknown source', () => assert.equal(detect('hello.py'), null));
 test('missing arguments', () => assert.equal(main(['build']), 2));
 test('missing file', () => assert.equal(main(['build','nonexistent-source.c']), 2));
+test('Rust WASI target checks compiler-specific standard libraries', () => {
+  const probe = (command, args, options) => {
+    assert.ok(command);
+    assert.deepEqual(args, ['--print', 'target-libdir', '--target', 'wasm32-wasip1']);
+    assert.equal(options.shell, false);
+    return { status: 0, stdout: 'target libs\n' };
+  };
+  assert.equal(rustTargetAvailable(undefined, probe, path => {
+    assert.equal(path, 'target libs');
+    return ['libstd-a.rlib', 'libcore-b.rlib'];
+  }), true);
+  assert.equal(rustTargetAvailable(undefined, probe, () => ['libcore-b.rlib']), false);
+  assert.equal(rustTargetAvailable(undefined, probe, () => { throw new Error('missing directory'); }), false);
+});
+test('Rust WASI target is unavailable on failed or empty compiler probe', () => {
+  const unexpectedRead = () => assert.fail('must not read a directory');
+  for (const result of [{ status: 1 }, { status: 0, stdout: ' ' }, { error: new Error('spawn failed'), status: null }]) {
+    assert.equal(rustTargetAvailable(undefined, () => result, unexpectedRead), false);
+  }
+});
+test('C/C++ selected toolchain does not fall back to Rust on PATH', () => {
+  assert.equal(rustTargetAvailable({ platform: 'linux-x64' }, () => assert.fail('must not invoke compiler')), false);
+});
+
+for (const platform of ['linux-x64', 'macos-arm64']) {
+  test(platform + ' allows Rust only when explicitly selected', () => {
+    const selected = { platform, sdkRoot: 'sdk' };
+    assert.equal(detect('hello.rs', selected), null);
+    assert.equal(detect('hello.rs', { ...selected, rust: {} }).compiler, 'rustc');
+    assert.equal(detect('hello.go', { ...selected, rust: {} }), null);
+    assert.equal(detect('hello.c', selected).compiler, 'clang');
+  });
+}

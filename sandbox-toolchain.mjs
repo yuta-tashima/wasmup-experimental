@@ -1,5 +1,5 @@
-import { readFileSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { readFileSync, statSync, lstatSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 
 // result.json is a local installer receipt, not a signature over installed files.
 export function sandboxToolchain(directory) {
@@ -33,4 +33,45 @@ export function sandboxToolchain(directory) {
   if (!statSync(join(sdkRoot, 'share', 'wasi-sysroot')).isDirectory()) throw new Error('Missing installed sysroot');
   if (!statSync(join(root, 'workspace')).isDirectory()) throw new Error('Missing install workspace');
   return { root, sdkRoot, runtimeRoot, ...(posix ? { platform: report.platform } : {}) };
+}
+
+
+// Select only a trusted successful Rust trial; never use its rustup proxy or PATH.
+const rustHosts = {
+  'win32/x64': { platform: undefined, host: 'x86_64-pc-windows-gnu', pin: 'd2845ad914acf5add202100c0a7ddf19ab1c3e52521e12841bafff13888e49bb', exe: 'rustc.exe' },
+  'linux/x64': { platform: 'linux-x64', host: 'x86_64-unknown-linux-gnu', pin: '5be191e8c70a5007074254cb74d78dbfdd25cd5a61c27de7b8e5410122ec24f4', exe: 'rustc' },
+  'darwin/arm64': { platform: 'macos-arm64', host: 'aarch64-apple-darwin', pin: 'f7c7e11eb2e07f006e532a8aaac77b32f4527d305ac386c0c633ca6133d35ca9', exe: 'rustc' },
+};
+export function rustToolchain(directory) {
+  const host = rustHosts[process.platform + '/' + process.arch];
+  if (!host) throw new Error('Unsupported Rust host');
+  const root = resolve(directory);
+  const compiler = join(root, 'rustup', 'toolchains', '1.99.1-' + host.host, 'bin', host.exe);
+  const receipt = join(root, 'result.json');
+  for (const file of [receipt, compiler]) {
+    const info = lstatSync(file);
+    if (!info.isFile() || info.isSymbolicLink()) throw new Error('Missing or redirected Rust file: ' + file);
+    for (let path = dirname(file); ; path = dirname(path)) {
+      const info = lstatSync(path);
+      if (!info.isDirectory() || info.isSymbolicLink()) throw new Error('Redirected Rust directory: ' + path);
+      if (dirname(path) === path) break;
+    }
+  }
+  const report = JSON.parse(readFileSync(receipt, 'utf8').replace(/^\uFEFF/, ''));
+  if (report.status !== 'PASS' || report.rustup !== '1.29.2' || report.rust !== '1.99.1' ||
+      report.host !== host.host || report.target !== 'wasm32-wasip1' ||
+      (host.platform && (typeof report.run !== 'string' || resolve(report.run) !== root)) ||
+      report.bootstrapSha256 !== host.pin ||
+      report.manifestSha256 !== 'fb152be80975c194aa5fc684b2aec3a6e14e2b855efe2faa4e5f8ae6e590f463' ||
+      report.smoke !== 'compiled WASM; runtime not tested by installer') {
+    throw new Error('Expected a successful pinned Rust installer receipt');
+  }
+  return { root, compiler, version: report.rust, platform: host.platform };
+}
+
+export function withRust(selected, directory) {
+  if (!selected || selected.rust) throw new Error('Rust requires one C/C++ toolchain selection');
+  const rust = rustToolchain(directory);
+  if (rust.platform !== selected.platform) throw new Error('Rust and C/C++ selections must match the host');
+  return { ...selected, rust };
 }

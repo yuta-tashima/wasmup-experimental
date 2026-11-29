@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { join, dirname } from 'node:path';
+import { join, dirname, extname } from 'node:path';
+import { mkdirSync, copyFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { commandAvailable } from './cli.mjs';
 
@@ -13,7 +15,12 @@ for (const [language, source, expected, compiler] of [
   ['Go', 'hello_go.go', /Hello from Go WASMUP/, 'tinygo'],
 ]) {
   test('one-command run: ' + language, { skip: !(commandAvailable(compiler) && commandAvailable('wasmtime')) }, () => {
-    const run = spawnSync(process.execPath, [join(root, 'cli.mjs'), 'run', join(root, source)], { cwd: root, encoding: 'utf8' });
+    const workspace = join(root, '.sandbox', 'workspace');
+    mkdirSync(workspace, { recursive: true });
+    // Dist output uses the source stem; isolate from parallel integration builds.
+    const fixture = join(workspace, 'one-command-' + randomUUID() + extname(source));
+    copyFileSync(join(root, source), fixture);
+    const run = spawnSync(process.execPath, [join(root, 'cli.mjs'), 'run', fixture], { cwd: root, encoding: 'utf8' });
     assert.equal(run.status, 0, run.stderr);
     assert.match(run.stdout, expected);
   });

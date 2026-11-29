@@ -1,0 +1,98 @@
+name: Unified Rust setup (manual)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64:
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8
+        with:
+          persist-credentials: false
+      - name: Unified Windows install and activation
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          node setup.mjs --plan
+          if ($LASTEXITCODE -ne 0 -or (Test-Path .sandbox)) { throw 'Plan failed or wrote files' }
+          node setup.mjs --install
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $configs = @(Get-ChildItem .sandbox -Directory -Filter 'setup-*')
+          if ($configs.Count -ne 1) { throw 'Expected one setup directory' }
+          $before = $env:PATH
+          . (Join-Path $configs[0].FullName 'activate.ps1')
+          wasmup doctor
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          wasmup run hello.rs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($env:PATH -cne $before) { throw 'PATH changed' }
+          node --test cli.test.mjs setup.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  linux-x64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Native Linux install and smoke
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(id -u)" != 0
+          test "$(uname -m)" = x86_64
+          test "$(node -p process.arch)" = x64
+          python -B test_install_rust_posix.py
+          test ! -e .sandbox && test ! -L .sandbox
+          node setup.mjs --plan
+          test ! -e .sandbox && test ! -L .sandbox
+          node setup.mjs --install
+          configs=(.sandbox/setup-*/activate.sh)
+          test "${#configs[@]}" = 1
+          before="$PATH"
+          . "${configs[0]}"
+          wasmup doctor
+          wasmup run hello.rs
+          test "$PATH" = "$before"
+          node --test cli.test.mjs linux-support.test.mjs setup.test.mjs
+
+  macos-arm64:
+    needs: linux-x64
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Native macOS install and smoke
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(id -u)" != 0
+          test "$(uname -m)" = arm64
+          test "$(node -p process.arch)" = arm64
+          python -B test_install_rust_posix.py
+          test ! -e .sandbox && test ! -L .sandbox
+          node setup.mjs --plan
+          test ! -e .sandbox && test ! -L .sandbox
+          node setup.mjs --install
+          configs=(.sandbox/setup-*/activate.sh)
+          test "${#configs[@]}" = 1
+          before="$PATH"
+          . "${configs[0]}"
+          wasmup doctor
+          wasmup run hello.rs
+          test "$PATH" = "$before"
+          node --test cli.test.mjs macos-support.test.mjs setup.test.mjs

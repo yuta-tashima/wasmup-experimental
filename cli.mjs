@@ -2,9 +2,9 @@
 import { spawnSync } from 'node:child_process';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { existsSync, mkdirSync, mkdtempSync, realpathSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, readdirSync } from 'node:fs';
 import { detect as detectAdapter } from './adapters.mjs';
-import { sandboxToolchain } from './sandbox-toolchain.mjs';
+import { sandboxToolchain, withRust } from './sandbox-toolchain.mjs';
 import { setupUser, userSelection } from './windows-user.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -14,6 +14,7 @@ const exe = process.platform === 'win32' ? '.exe' : '';
 
 function executable(name, selected) {
   if (selected) {
+    if (name === 'rustc') return selected.rust?.compiler ?? null;
     const suffix = ['linux-x64', 'macos-arm64'].includes(selected.platform) ? '' : '.exe';
     return name === 'clang' || name === 'clang++' ? join(selected.sdkRoot, 'bin', name + suffix) :
       name === 'wasmtime' ? join(selected.runtimeRoot, 'wasmtime' + suffix) : null;
@@ -41,23 +42,41 @@ function toolEnv(name) {
   return { ...process.env, CARGO_HOME: cargoHome, RUSTUP_HOME: rustupHome };
 }
 export function detect(file, selected) {
-  if (['linux-x64', 'macos-arm64'].includes(selected?.platform) && !['.c', '.cpp'].includes(extname(file).toLowerCase())) return null;
+  if (['linux-x64', 'macos-arm64'].includes(selected?.platform) && !['.c', '.cpp', ...(selected.rust ? ['.rs'] : [])].includes(extname(file).toLowerCase())) return null;
   return detectAdapter(file, { sdkRoot: selected?.sdkRoot ?? sdk });
 }
 export function commandAvailable(name, selected) {
   const command = executable(name, selected);
   if (!command) return false;
   const r = spawnSync(command, [name === 'tinygo' ? 'version' : '--version'], { encoding: 'utf8', shell: false, env: selected ? process.env : toolEnv(name) });
-  return !r.error && r.status === 0;
+  return !r.error && r.status === 0 && (name !== 'rustc' || !selected?.rust || r.stdout.startsWith('rustc ' + selected.rust.version + ' '));
+}
+// A successful --version probe alone does not establish WASI target readiness.
+export function rustTargetAvailable(selected, probe = spawnSync, readDir = readdirSync) {
+  const command = executable('rustc', selected);
+  if (!command) return false;
+  const r = probe(command, ['--print', 'target-libdir', '--target', 'wasm32-wasip1'], {
+    encoding: 'utf8', shell: false, env: selected ? process.env : toolEnv('rustc')
+  });
+  if (r.error || r.status !== 0 || !r.stdout?.trim()) return false;
+  try {
+    const libraries = readDir(r.stdout.trim());
+    return ['libcore-', 'libstd-'].every(prefix =>
+      libraries.some(name => name.startsWith(prefix) && name.endsWith('.rlib')));
+  } catch { return false; }
 }
 export function main(args) {
   if (args[0] === 'setup-user') {
     try { return setupUser(args.slice(1), join(root, 'cli.mjs')); }
     catch (error) { console.error('User setup failed: ' + error.message); return 2; }
   }
-  let selected;
+  let selected, rustRoot;
   const positional = [];
   for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--rust-root') {
+      if (rustRoot || !args[i + 1] || args[i + 1].startsWith('--')) { console.error('--rust-root requires one directory'); return 2; }
+      rustRoot = args[++i]; continue;
+    }
     if (!['--toolchain-root', '--selection-file'].includes(args[i])) { positional.push(args[i]); continue; }
     const option = args[i];
     if (selected || !args[i + 1] || args[i + 1].startsWith('--')) {
@@ -66,21 +85,30 @@ export function main(args) {
     try { selected = option === '--selection-file' ? userSelection(args[++i]) : sandboxToolchain(args[++i]); }
     catch (error) { console.error('Invalid ' + option + ': ' + error.message); return 2; }
   }
+  if (rustRoot) {
+    try { selected = withRust(selected, rustRoot); }
+    catch (error) { console.error('Invalid --rust-root: ' + error.message); return 2; }
+  }
   return execute(positional, selected);
 }
 function execute(args, selected) {
   const [action, input] = args;
   if (action === 'doctor') {
     let missing = false;
-    for (const name of ['linux-x64', 'macos-arm64'].includes(selected?.platform) ? ['clang', 'clang++', 'wasmtime'] : ['clang', 'clang++', 'rustc', 'tinygo', 'wasmtime']) {
+    for (const name of ['linux-x64', 'macos-arm64'].includes(selected?.platform) ? ['clang', 'clang++', ...(selected.rust ? ['rustc'] : []), 'wasmtime'] : ['clang', 'clang++', 'rustc', 'tinygo', 'wasmtime']) {
       const available = commandAvailable(name, selected);
       missing ||= !available;
       console.log(name + ': ' + (available ? 'available (' + executable(name, selected) + ')' : 'missing'));
     }
+    if (!selected || selected.rust) {
+      const ready = rustTargetAvailable(selected);
+      console.log('rustc target wasm32-wasip1: ' + (ready ? 'available' : 'missing or unavailable'));
+      if (selected?.rust && (!ready || !['clang', 'clang++', 'rustc', 'wasmtime'].every(name => commandAvailable(name, selected)))) return 3;
+    }
     return ['linux-x64', 'macos-arm64'].includes(selected?.platform) && missing ? 3 : 0;
   }
   if (!['build', 'run'].includes(action) || !input) {
-    console.error('Usage: wasmup [--toolchain-root <install-run-directory> | --selection-file <selection.json>] doctor | build <file.c|file.cpp|file.rs|file.go> | run <source-file|file.wasm>\nWindows opt-in setup: node cli.mjs setup-user <successful-run> [--user-directory <fresh-absolute-directory>]');
+    console.error('Usage: wasmup [--toolchain-root <install-run-directory> | --selection-file <selection.json>] [--rust-root <rust-run>] doctor | build <file.c|file.cpp|file.rs|file.go> | run <source-file|file.wasm>\nOpt-in setup: node cli.mjs setup-user <successful-run> [--rust-root <rust-run>] [--user-directory <fresh-absolute-directory>]');
     return 2;
   }
   const file = resolve(input);
@@ -104,6 +132,10 @@ function build(file, selected) {
   const adapter = detect(file, selected);
   if (!adapter) { console.error('Unsupported source extension: ' + extname(file)); return 2; }
   if (!commandAvailable(adapter.compiler, selected)) { console.error('Required compiler missing: ' + adapter.compiler); return 3; }
+  if (adapter.compiler === 'rustc' && !rustTargetAvailable(selected)) {
+    console.error('Rust WASI target wasm32-wasip1 is not ready. Install it using the rustup associated with this compiler.');
+    return 3;
+  }
   const dist = selected ? mkdtempSync(join(selected.root, 'workspace', 'cli-')) : join(root, 'dist');
   if (!selected) mkdirSync(dist, { recursive: true });
   const out = join(dist, basename(file, extname(file)) + '.wasm');
