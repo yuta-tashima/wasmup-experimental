@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "platform": "linux-x64",
+  "checkedOn": "2026-11-07",
+  "provenance": "SHA256 digests published by GitHub on upstream release asset pages over HTTPS. No signature or attestation verification performed.",
+  "assets": [
+    {
+      "name": "wasi-sdk",
+      "version": "34",
+      "directory": "wasi-sdk-34.0-x86_64-linux",
+      "archive": "wasi-sdk-34.0-x86_64-linux.tar.gz",
+      "url": "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-34/wasi-sdk-34.0-x86_64-linux.tar.gz",
+      "sha256": "b761e3a0721dbae9c09a0059e5fdb2bf917d1b4a8a7b430fb3b5aafb0984b2c4",
+      "source": "https://github.com/WebAssembly/wasi-sdk/releases/expanded_assets/wasi-sdk-34"
+    },
+    {
+      "name": "wasmtime",
+      "version": "50.0.1",
+      "directory": "wasmtime-v50.0.1-x86_64-linux",
+      "archive": "wasmtime-v50.0.1-x86_64-linux.tar.xz",
+      "url": "https://github.com/bytecodealliance/wasmtime/releases/download/v50.0.1/wasmtime-v50.0.1-x86_64-linux.tar.xz",
+      "sha256": "685466455dd42a14774a86c36c8f2e45cbb9bd6d92a850139315df60a75498a5",
+      "source": "https://github.com/bytecodealliance/wasmtime/releases/expanded_assets/v50.0.1"
+    }
+  ]
+}

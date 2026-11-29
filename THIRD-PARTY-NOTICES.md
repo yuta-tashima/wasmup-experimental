@@ -1,0 +1,22 @@
+# Upstream attribution for installer downloads
+
+Reviewed 2026-11-09. WASMUP uses the following upstream projects through
+user-initiated downloads. They are maintained by their respective contributors;
+no endorsement is implied. Their licenses do not license WASMUP itself.
+
+| Project | Attribution and authoritative terms |
+| --- | --- |
+| WASI SDK 34 | WebAssembly/wasi-sdk contributors; [SDK LICENSE](https://github.com/WebAssembly/wasi-sdk/blob/wasi-sdk-34/LICENSE) (Apache-2.0). |
+| LLVM, Clang, LLD, compiler-rt, libc++, libc++abi and libunwind | LLVM Project contributors; [pinned LLVM license and exceptions](https://github.com/llvm/llvm-project/blob/895aa2c896ada719451be2e3673c83da8ddf1141/llvm/LICENSE.TXT), with component/file-specific terms. |
+| wasi-libc | wasi-libc contributors and incorporated authors, including musl, Cloudlibc and musl-fts; [pinned license index](https://github.com/WebAssembly/wasi-libc/blob/2e6fb9d8ee0cdf9e431fbcabe8af3115de000a13/LICENSE). |
+| wasm-component-ld 0.5.30 | Bytecode Alliance/wasm-component-ld contributors; [published source and license files](https://docs.rs/crate/wasm-component-ld/0.5.30/source/). |
+| Wasmtime 50.0.1, including Cranelift | Bytecode Alliance/Wasmtime contributors; [LICENSE including LLVM exception](https://github.com/bytecodealliance/wasmtime/blob/v50.0.1/LICENSE). |
+| libedit 20251016-3.1 | The Regents of the University of California and contributors, including Christos Zoulas; COPYING in the [upstream source archive](https://thrysoee.dk/editline/libedit-20251016-3.1.tar.gz). |
+| libxml2 2.15.2 | Daniel Veillard and The Libxml2 Contributors; Copyright and file-specific notices in the [upstream source archive](https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.2.tar.xz). |
+
+This is an attribution/reference index for the current download-only repository,
+**not a complete license-text bundle for binary redistribution**. Preserve every
+notice present in downloaded archives. Before sharing archives, installed tools,
+containers, caches or linked Wasm outputs, follow [LICENSE-REVIEW.md](LICENSE-REVIEW.md).
+The Wasmtime executable also incorporates third-party Rust dependencies; the
+review records selected exact-version license evidence and the remaining inventory gap.

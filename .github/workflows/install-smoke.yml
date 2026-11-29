@@ -1,0 +1,75 @@
+name: Install smoke (manual)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux-qualification:
+    uses: ./.github/workflows/linux-qualification.yml
+
+  windows-x64:
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          persist-credentials: false
+          clean: false
+      - name: Install official Windows archives
+        shell: powershell
+        timeout-minutes: 30
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (Test-Path -LiteralPath .sandbox) { throw 'Expected a fresh checkout without .sandbox' }
+          & .\install.ps1 -Install
+      - name: Doctor and C/C++ Hello with selected tools
+        timeout-minutes: 3
+        run: node scripts/ci-smoke.mjs
+
+  macos-arm64:
+    # Require native arm64; runner label architecture must be checked before use.
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          persist-credentials: false
+          clean: false
+      - name: Install official macOS arm64 archives
+        shell: bash
+        timeout-minutes: 30
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          test "$(node -p process.arch)" = arm64
+          python3 -c 'import sys, lzma; assert sys.version_info >= (3, 12), sys.version'
+          test ! -e .sandbox && test ! -L .sandbox
+          python3 -B install-macos.py --install
+      - name: Doctor and C/C++ Hello with selected tools
+        timeout-minutes: 3
+        run: node scripts/ci-smoke.mjs
+      - name: macOS offline regression tests
+        timeout-minutes: 5
+        run: node --test cli.test.mjs macos-support.test.mjs
+
+  linux-x64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          persist-credentials: false
+          clean: false
+      - name: Install official Linux archives
+        shell: bash
+        timeout-minutes: 30
+        run: |
+          set -euo pipefail
+          test ! -e .sandbox && test ! -L .sandbox
+          python3 -B install-linux.py --install
+      - name: Doctor and C/C++ Hello with selected tools
+        timeout-minutes: 3
+        run: node scripts/ci-smoke.mjs

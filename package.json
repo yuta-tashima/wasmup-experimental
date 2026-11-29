@@ -1,0 +1,17 @@
+{
+  "name": "wasmup-cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "wasmup": "./cli.mjs"
+  },
+  "scripts": {
+    "test": "node --test",
+    "sandbox:plan": "node scripts/sandbox-preflight.mjs plan",
+    "sandbox:self-test": "node scripts/sandbox-preflight.mjs self-test",
+    "sandbox:unit": "node --test scripts/sandbox-preflight.test.mjs",
+    "sandbox:archive-test": "node --test scripts/archive-preflight.test.mjs"
+  },
+  "license": "MIT"
+}

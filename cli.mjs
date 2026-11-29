@@ -1,0 +1,116 @@
+#!/usr/bin/env node
+import { spawnSync } from 'node:child_process';
+import { basename, dirname, extname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync } from 'node:fs';
+import { detect as detectAdapter } from './adapters.mjs';
+import { sandboxToolchain } from './sandbox-toolchain.mjs';
+import { setupUser, userSelection } from './windows-user.mjs';
+
+const root = dirname(fileURLToPath(import.meta.url));
+const sdk = join(root, '.toolchains', 'wasi-sdk', 'wasi-sdk-34.0-x86_64-windows');
+const wasmtime = join(root, '.toolchains', 'wasmtime', 'wasmtime-v50.0.1-x86_64-windows');
+const exe = process.platform === 'win32' ? '.exe' : '';
+
+function executable(name, selected) {
+  if (selected) {
+    const suffix = ['linux-x64', 'macos-arm64'].includes(selected.platform) ? '' : '.exe';
+    return name === 'clang' || name === 'clang++' ? join(selected.sdkRoot, 'bin', name + suffix) :
+      name === 'wasmtime' ? join(selected.runtimeRoot, 'wasmtime' + suffix) : null;
+  }
+  const local = (name === 'clang' || name === 'clang++') ? join(sdk, 'bin', name + exe) :
+    name === 'wasmtime' ? join(wasmtime, 'wasmtime' + exe) :
+    name === 'tinygo' ? join(root, '.toolchains', 'tinygo', 'v0.44.0', 'tinygo', 'bin', 'tinygo' + exe) :
+    (name === 'rustc' || name === 'cargo' || name === 'rustup') ? join(root, '.toolchains', 'rust', 'cargo', 'bin', name + exe) : null;
+  return local && existsSync(local) ? local : name;
+}
+function toolEnv(name) {
+  if (name === 'tinygo') {
+    const goRoot = join(root, '.toolchains', 'go', 'v1.27.3', 'go');
+    const goBin = join(goRoot, 'bin');
+    const wasmopt = join(root, '.toolchains', 'binaryen', 'binaryen-version_133', 'bin', 'wasm-opt' + exe);
+    return existsSync(join(goBin, 'go' + exe))
+      ? { ...process.env, GOROOT: goRoot, ...(existsSync(wasmopt) ? { WASMOPT: wasmopt } : {}), PATH: goBin + (process.platform === 'win32' ? ';' : ':') + (process.env.PATH || '') }
+      : process.env;
+  }
+  if (name !== 'rustc' && name !== 'cargo' && name !== 'rustup') return process.env;
+  const rustRoot = join(root, '.toolchains', 'rust');
+  const cargoHome = join(rustRoot, 'cargo');
+  const rustupHome = join(rustRoot, 'rustup');
+  if (!existsSync(join(cargoHome, 'bin', 'rustc' + exe))) return process.env;
+  return { ...process.env, CARGO_HOME: cargoHome, RUSTUP_HOME: rustupHome };
+}
+export function detect(file, selected) {
+  if (['linux-x64', 'macos-arm64'].includes(selected?.platform) && !['.c', '.cpp'].includes(extname(file).toLowerCase())) return null;
+  return detectAdapter(file, { sdkRoot: selected?.sdkRoot ?? sdk });
+}
+export function commandAvailable(name, selected) {
+  const command = executable(name, selected);
+  if (!command) return false;
+  const r = spawnSync(command, [name === 'tinygo' ? 'version' : '--version'], { encoding: 'utf8', shell: false, env: selected ? process.env : toolEnv(name) });
+  return !r.error && r.status === 0;
+}
+export function main(args) {
+  if (args[0] === 'setup-user') {
+    try { return setupUser(args.slice(1), join(root, 'cli.mjs')); }
+    catch (error) { console.error('User setup failed: ' + error.message); return 2; }
+  }
+  let selected;
+  const positional = [];
+  for (let i = 0; i < args.length; i++) {
+    if (!['--toolchain-root', '--selection-file'].includes(args[i])) { positional.push(args[i]); continue; }
+    const option = args[i];
+    if (selected || !args[i + 1] || args[i + 1].startsWith('--')) {
+      console.error(option + ' requires one selection; selection options cannot be combined'); return 2;
+    }
+    try { selected = option === '--selection-file' ? userSelection(args[++i]) : sandboxToolchain(args[++i]); }
+    catch (error) { console.error('Invalid ' + option + ': ' + error.message); return 2; }
+  }
+  return execute(positional, selected);
+}
+function execute(args, selected) {
+  const [action, input] = args;
+  if (action === 'doctor') {
+    let missing = false;
+    for (const name of ['linux-x64', 'macos-arm64'].includes(selected?.platform) ? ['clang', 'clang++', 'wasmtime'] : ['clang', 'clang++', 'rustc', 'tinygo', 'wasmtime']) {
+      const available = commandAvailable(name, selected);
+      missing ||= !available;
+      console.log(name + ': ' + (available ? 'available (' + executable(name, selected) + ')' : 'missing'));
+    }
+    return ['linux-x64', 'macos-arm64'].includes(selected?.platform) && missing ? 3 : 0;
+  }
+  if (!['build', 'run'].includes(action) || !input) {
+    console.error('Usage: wasmup [--toolchain-root <install-run-directory> | --selection-file <selection.json>] doctor | build <file.c|file.cpp|file.rs|file.go> | run <source-file|file.wasm>\nWindows opt-in setup: node cli.mjs setup-user <successful-run> [--user-directory <fresh-absolute-directory>]');
+    return 2;
+  }
+  const file = resolve(input);
+  if (!existsSync(file)) { console.error('Input not found: ' + file); return 2; }
+  if (action === 'run') {
+    let moduleFile = file;
+    if (extname(file).toLowerCase() !== '.wasm') {
+      if (!detect(file, selected)) { console.error('Unsupported source extension: ' + extname(file)); return 2; }
+      const result = build(file, selected);
+      if (typeof result === 'number') return result;
+      moduleFile = result;
+    }
+    if (!commandAvailable('wasmtime', selected)) { console.error('Wasmtime is not installed or not on PATH.'); return 3; }
+    const r = spawnSync(executable('wasmtime', selected), [moduleFile], { stdio: 'inherit', shell: false });
+    return r.status ?? 1;
+  }
+  const result = build(file, selected);
+  return typeof result === 'number' ? result : 0;
+}
+function build(file, selected) {
+  const adapter = detect(file, selected);
+  if (!adapter) { console.error('Unsupported source extension: ' + extname(file)); return 2; }
+  if (!commandAvailable(adapter.compiler, selected)) { console.error('Required compiler missing: ' + adapter.compiler); return 3; }
+  const dist = selected ? mkdtempSync(join(selected.root, 'workspace', 'cli-')) : join(root, 'dist');
+  if (!selected) mkdirSync(dist, { recursive: true });
+  const out = join(dist, basename(file, extname(file)) + '.wasm');
+  const r = spawnSync(executable(adapter.compiler, selected), adapter.args(out), { stdio: 'inherit', shell: false, env: selected ? process.env : toolEnv(adapter.compiler) });
+  if (r.status === 0) console.log('Built: ' + out);
+  return r.status === 0 ? out : r.status ?? 1;
+}
+if (process.argv[1] && realpathSync(resolve(process.argv[1])) === fileURLToPath(import.meta.url)) {
+  process.exitCode = main(process.argv.slice(2));
+}

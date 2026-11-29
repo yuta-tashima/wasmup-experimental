@@ -1,0 +1,54 @@
+name: Linux qualification (manual)
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          persist-credentials: false
+          clean: false
+      # Explicit provisioning: this does not qualify the distro's inbox Python.
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Online install, host evidence and selected CLI
+        shell: bash
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          test "$(id -u)" != 0
+          test "$(uname -m)" = x86_64
+          test ! -e .sandbox && test ! -L .sandbox
+          cat /etc/os-release
+          uname -srmo
+          getconf GNU_LIBC_VERSION
+          python --version
+          node --version
+          python -B install-linux.py --install
+          python -B scripts/linux-host-evidence.py
+          node scripts/ci-smoke.mjs
+      - name: Archive reuse and offline regressions
+        shell: bash
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          runs=(.sandbox/linux-c-hello-*)
+          test "${#runs[@]}" = 1
+          python -B install-linux.py --install --archive-directory "${runs[0]}/downloads"
+          for run in .sandbox/linux-c-hello-*; do
+            node scripts/ci-smoke.mjs "$run"
+          done
+          node --test cli.test.mjs linux-support.test.mjs
