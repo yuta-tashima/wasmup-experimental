@@ -82,3 +82,11 @@ content in generated Wasm. Do not invent a NOTICE file where upstream supplies n
 
 The selected dependency evidence above is incomplete by design. Consumer-host
 qualification and distribution scope are described in [README.md](README.md).
+
+## v0.3.0 source-only scope update
+
+The additional TinyGo, Go and Binaryen license texts at the exact tags are
+referenced in THIRD-PARTY-NOTICES.md. Their archives, installed tools, caches
+and generated WASM are excluded. The WASMUP MIT selection remains unchanged.
+Redistribution of those upstream binaries or linked runtime code requires a
+separate complete inventory and license review. No such clearance is claimed.

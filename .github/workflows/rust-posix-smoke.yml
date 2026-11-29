@@ -20,7 +20,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           node setup.mjs --plan
           if ($LASTEXITCODE -ne 0 -or (Test-Path .sandbox)) { throw 'Plan failed or wrote files' }
-          node setup.mjs --install
+          node setup.mjs --install-core
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $configs = @(Get-ChildItem .sandbox -Directory -Filter 'setup-*')
           if ($configs.Count -ne 1) { throw 'Expected one setup directory' }
@@ -55,7 +55,7 @@ jobs:
           test ! -e .sandbox && test ! -L .sandbox
           node setup.mjs --plan
           test ! -e .sandbox && test ! -L .sandbox
-          node setup.mjs --install
+          node setup.mjs --install-core
           configs=(.sandbox/setup-*/activate.sh)
           test "${#configs[@]}" = 1
           before="$PATH"
@@ -87,7 +87,7 @@ jobs:
           test ! -e .sandbox && test ! -L .sandbox
           node setup.mjs --plan
           test ! -e .sandbox && test ! -L .sandbox
-          node setup.mjs --install
+          node setup.mjs --install-core
           configs=(.sandbox/setup-*/activate.sh)
           test "${#configs[@]}" = 1
           before="$PATH"

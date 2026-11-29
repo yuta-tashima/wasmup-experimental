@@ -1,0 +1,76 @@
+name: Four-language setup (manual)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows-x64:
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Fresh native installation and four-language smoke
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          if (Test-Path .sandbox) { throw 'Expected fresh checkout' }
+          python -B test_install_tinygo.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B install-tinygo.py --plan
+          if ($LASTEXITCODE -ne 0 -or (Test-Path .sandbox)) { throw 'Plan failed or wrote files' }
+          node setup.mjs --install
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $s=@(Get-ChildItem .sandbox -Directory -Filter 'setup-*')
+          if ($s.Count -ne 1) { throw 'Expected one saved selection' }
+          $before=$env:PATH
+          . (Join-Path $s[0].FullName 'activate.ps1')
+          wasmup run hello_go.go
+          if ($LASTEXITCODE -ne 0 -or $env:PATH -cne $before) { throw 'Activation failed or changed PATH' }
+          node --test cli.test.mjs tinygo-plan.test.mjs tinygo-selection.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+  posix:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x64
+            prefix: linux-c-hello
+          - runner: macos-15
+            arch: arm64
+            prefix: macos-c-hello
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Fresh native installation and four-language smoke
+        shell: bash
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+          C_PREFIX: ${{ matrix.prefix }}
+        run: |
+          set -euo pipefail
+          test "$(id -u)" != 0
+          test "$(node -p process.arch)" = "$EXPECTED_ARCH"
+          test ! -e .sandbox && test ! -L .sandbox
+          python -B test_install_tinygo.py
+          python -B install-tinygo.py --plan
+          test ! -e .sandbox && test ! -L .sandbox
+          node setup.mjs --install
+          s=(.sandbox/setup-*/activate.sh)
+          test "${#s[@]}" = 1
+          before="$PATH"
+          . "${s[0]}"
+          wasmup run hello_go.go
+          test "$PATH" = "$before"
+          node --test cli.test.mjs tinygo-plan.test.mjs

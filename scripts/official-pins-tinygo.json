@@ -1,0 +1,72 @@
+{
+  "tinygo": "0.44.0",
+  "go": "1.27.4",
+  "binaryen": "133",
+  "sources": {
+    "tinygo": "https://github.com/tinygo-org/tinygo/releases/tag/v0.44.0",
+    "go": "https://go.dev/dl/?mode=json&include=all",
+    "binaryen": "https://github.com/WebAssembly/binaryen/releases/tag/version_133"
+  },
+  "hosts": {
+    "win32/x64": [
+      {
+        "name": "tinygo",
+        "archive": "tinygo0.44.0.windows-amd64.zip",
+        "url": "https://github.com/tinygo-org/tinygo/releases/download/v0.44.0/tinygo0.44.0.windows-amd64.zip",
+        "sha256": "b2c1672260a7c81e239bb5febb9ee114be752416c0a584b913a361001e7bd03b"
+      },
+      {
+        "name": "go",
+        "archive": "go1.27.4.windows-amd64.zip",
+        "url": "https://go.dev/dl/go1.27.4.windows-amd64.zip",
+        "sha256": "178ab98950ac69ab25069307dc6ade79f3816e414cce95b4da166a115cde1e7e"
+      },
+      {
+        "name": "binaryen",
+        "archive": "binaryen-version_133-x86_64-windows.tar.gz",
+        "url": "https://github.com/WebAssembly/binaryen/releases/download/version_133/binaryen-version_133-x86_64-windows.tar.gz",
+        "sha256": "17a2cbeac6b5693c5fbafab3838d3c65fd9c1eb38b05f5baec6c657e8c84995b"
+      }
+    ],
+    "linux/x64": [
+      {
+        "name": "tinygo",
+        "archive": "tinygo0.44.0.linux-amd64.tar.gz",
+        "url": "https://github.com/tinygo-org/tinygo/releases/download/v0.44.0/tinygo0.44.0.linux-amd64.tar.gz",
+        "sha256": "ed0f45543a49ff2a99120a5a1b8814a0750e1fda1a66f8e2a0a172576134aaf9"
+      },
+      {
+        "name": "go",
+        "archive": "go1.27.4.linux-amd64.tar.gz",
+        "url": "https://go.dev/dl/go1.27.4.linux-amd64.tar.gz",
+        "sha256": "7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840"
+      },
+      {
+        "name": "binaryen",
+        "archive": "binaryen-version_133-x86_64-linux.tar.gz",
+        "url": "https://github.com/WebAssembly/binaryen/releases/download/version_133/binaryen-version_133-x86_64-linux.tar.gz",
+        "sha256": "2dc9c7813f5375db93d96ead4b78222fcc3e2677bbb832297af4797782a37489"
+      }
+    ],
+    "darwin/arm64": [
+      {
+        "name": "tinygo",
+        "archive": "tinygo0.44.0.darwin-arm64.tar.gz",
+        "url": "https://github.com/tinygo-org/tinygo/releases/download/v0.44.0/tinygo0.44.0.darwin-arm64.tar.gz",
+        "sha256": "696a37db149c2c37ed0da96cc1f2cca2630fca0c4dd19823a2a481c9b4a6a748"
+      },
+      {
+        "name": "go",
+        "archive": "go1.27.4.darwin-arm64.tar.gz",
+        "url": "https://go.dev/dl/go1.27.4.darwin-arm64.tar.gz",
+        "sha256": "91a44a2b8a716600ad94a4f143e156116620db8828086a6e3602291be9bd0bb4"
+      },
+      {
+        "name": "binaryen",
+        "archive": "binaryen-version_133-arm64-macos.tar.gz",
+        "url": "https://github.com/WebAssembly/binaryen/releases/download/version_133/binaryen-version_133-arm64-macos.tar.gz",
+        "sha256": "ad66da82ac13f163e424b1643f16c6dfcccc98b5966296b43e52d3cab04f84a8"
+      }
+    ]
+  }
+}

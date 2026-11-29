@@ -32,3 +32,13 @@ The projects are generally dual MIT/Apache-2.0 licensed, with component-specific
 terms and third-party notices. This source-only index does not clear binary or
 linked-Wasm redistribution; preserve installed notices and review exact-version
 component inventories before sharing any downloaded or compiled binary.
+
+## TinyGo installer additions (v0.3.0)
+
+- TinyGo 0.44.0: [exact LICENSE](https://github.com/tinygo-org/tinygo/blob/v0.44.0/LICENSE), BSD-style terms; includes portions of Go and LLVM (Apache-2.0 with LLVM exceptions).
+- Go 1.27.4: [exact LICENSE](https://github.com/golang/go/blob/go1.27.4/LICENSE), BSD-3-Clause terms.
+- Binaryen 133: [exact LICENSE](https://github.com/WebAssembly/binaryen/blob/version_133/LICENSE), Apache-2.0.
+
+Official archives are downloaded by the user and checked against recorded
+SHA256 values. Preserve all upstream notices. This is not an exhaustive
+inventory of compiled-in dependencies or linked Go/Wasm runtime code.

@@ -75,3 +75,43 @@ export function withRust(selected, directory) {
   if (rust.platform !== selected.platform) throw new Error('Rust and C/C++ selections must match the host');
   return { ...selected, rust };
 }
+
+export function tinyGoToolchain(directory) {
+  const host = process.platform + '/' + process.arch;
+  const pins = JSON.parse(readFileSync(new URL('./scripts/official-pins-tinygo.json', import.meta.url), 'utf8'));
+  const assets = pins.hosts[host];
+  if (!assets) throw new Error('Unsupported TinyGo host');
+  const root = resolve(directory);
+  const suffix = process.platform === 'win32' ? '.exe' : '';
+  const goRoot = join(root,'tools','go','go');
+  const tinyRoot = join(root,'tools','tinygo','tinygo');
+  const compiler = join(tinyRoot,'bin','tinygo'+suffix);
+  const go = join(goRoot,'bin','go'+suffix);
+  const wasmopt = join(root,'tools','binaryen','binaryen-version_133','bin','wasm-opt'+suffix);
+  const receipt = join(root,'result.json');
+  for (const file of [receipt, compiler, go, wasmopt]) {
+    const info = lstatSync(file);
+    if (!info.isFile() || info.isSymbolicLink()) throw new Error('Missing or redirected TinyGo file: '+file);
+    for (let path=dirname(file); ; path=dirname(path)) {
+      const info=lstatSync(path);
+      if (!info.isDirectory() || info.isSymbolicLink()) throw new Error('Redirected TinyGo directory: '+path);
+      if (dirname(path)===path) break;
+    }
+  }
+  const report=JSON.parse(readFileSync(receipt,'utf8'));
+  if (report.status!=='PASS' || report.host!==host || typeof report.run!=='string' || resolve(report.run)!==root ||
+      !['tinygo','go','binaryen'].every(k=>report.versions?.[k]===pins[k]) ||
+      report.smoke!=='compiled WASM; runtime not tested by installer' ||
+      !Array.isArray(report.assets) || report.assets.length!==assets.length ||
+      !assets.every(pin=>report.assets.filter(a=>a.archive===pin.archive && a.sha256===pin.sha256 && Number.isInteger(a.entries) && a.entries>0).length===1)) {
+    throw new Error('Expected a successful pinned TinyGo installer receipt');
+  }
+  const platform = process.platform==='win32' ? undefined : process.platform==='linux' ? 'linux-x64' : 'macos-arm64';
+  return {root,compiler,go,goRoot,tinyRoot,wasmopt,platform,version:pins.tinygo,goVersion:pins.go,binaryenVersion:pins.binaryen};
+}
+export function withTinyGo(selected,directory) {
+  if (!selected || selected.tinygo) throw new Error('TinyGo requires one C/C++ toolchain selection');
+  const tinygo=tinyGoToolchain(directory);
+  if (selected.platform!==tinygo.platform) throw new Error('TinyGo and C/C++ selections must match the host');
+  return {...selected,tinygo};
+}

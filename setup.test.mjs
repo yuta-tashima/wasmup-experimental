@@ -16,6 +16,10 @@ test('Unified setup plan and invalid options do not install or select', {skip:!s
   assert.equal(plan.status,0,plan.stdout+plan.stderr);
   assert.match(plan.stdout,/PLAN ONLY: no changes/);
   assert.match(plan.stdout,/wasm32-wasip1/);
+  assert.match(plan.stdout,/tinygo0\.44\.0/);
+  const core=invoke('--plan-core');
+  assert.equal(core.status,0,core.stderr);
+  assert.doesNotMatch(core.stdout,/tinygo0\.44\.0/);
   const bad=invoke('--install','--select');
   assert.notEqual(bad.status,0);
   assert.doesNotMatch(bad.stdout,/SETUP PASS/);

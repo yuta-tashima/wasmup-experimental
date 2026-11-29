@@ -34,30 +34,45 @@ function main(args) {
   const host=hosts[process.platform+'/'+process.arch];
   if (!host) throw new Error('Unsupported setup host');
   const [command,base,cInstaller,rustInstaller,cPrefix,plan,install]=host;
-  if (args.length === 0 || (args.length===1 && args[0]==='--plan')) {
+  const python=process.platform==='win32'?'py':'python3';
+  const pythonArgs=process.platform==='win32'?['-3','-B']:['-B'];
+  if (args.length === 0 || (args.length===1 && ['--plan','--plan-core'].includes(args[0]))) {
     invoke(command,[...base,join(root,cInstaller),plan]);
     invoke(command,[...base,join(root,rustInstaller),plan]);
-    console.log('PLAN ONLY: no changes. To install C/C++/Rust and Wasmtime: node setup.mjs --install');
+    if (args[0]!=='--plan-core') invoke(process.execPath,[join(root,'tinygo-plan.mjs'),'--plan']);
+    console.log('PLAN ONLY: no changes. Use --install for C/C++/Rust/TinyGo, or --install-core for C/C++/Rust.');
     return;
   }
   if (process.platform !== 'win32' && process.getuid() === 0) throw new Error('Run as a standard user, not root');
-  let c,rust;
-  if (args.length===1 && args[0]==='--install') {
+  let c,rust,go;
+  if (args.length===1 && ['--install','--install-core'].includes(args[0])) {
+    // Check the additional Python dependency before starting downloads.
+    if (args[0]==='--install') invoke(python,[...pythonArgs,join(root,'install-tinygo.py'),'--plan']);
     const beforeC=runs(cPrefix);
     invoke(command,[...base,join(root,cInstaller),install]);
     c=fresh(beforeC,cPrefix);
     const beforeRust=runs('rust-setup-');
     invoke(command,[...base,join(root,rustInstaller),install]);
     rust=fresh(beforeRust,'rust-setup-');
-  } else if (args.length===3 && args[0]==='--select') {
+    if (args[0]==='--install') {
+      const beforeGo=runs('tinygo-setup-');
+      invoke(python,[...pythonArgs,join(root,'install-tinygo.py'),'--install']);
+      go=fresh(beforeGo,'tinygo-setup-');
+    }
+  } else if ([3,4].includes(args.length) && args[0]==='--select') {
     c=resolve(args[1]); rust=resolve(args[2]);
-  } else throw new Error('Usage: node setup.mjs [--plan | --install | --select <c-run> <rust-run>]');
+    if (args.length===4) go=resolve(args[3]);
+  } else throw new Error('Usage: node setup.mjs [--plan | --plan-core | --install | --install-core | --select <c-run> <rust-run> [tinygo-run]]');
   // No selection is written until the combined native smoke actually passes.
-  invoke(process.execPath,[join(root,'scripts','ci-rust-smoke.mjs'),c,rust]);
   const destination=join(sandbox,'setup-'+randomUUID());
-  setupUser([c,'--rust-root',rust,'--user-directory',destination],join(root,'cli.mjs'));
+  if (go) {
+    invoke(process.execPath,[join(root,'scripts','ci-tinygo-smoke.mjs'),c,rust,go,destination]);
+  } else {
+    invoke(process.execPath,[join(root,'scripts','ci-rust-smoke.mjs'),c,rust]);
+    setupUser([c,'--rust-root',rust,'--user-directory',destination],join(root,'cli.mjs'));
+  }
   console.log('SETUP PASS: '+destination);
-  console.log('After activation: wasmup run hello.rs');
+  console.log('After activation: wasmup run '+(go?'hello_go.go':'hello.rs'));
 }
 try { main(process.argv.slice(2)); }
 catch(e) { console.error('Setup failed: '+e.message); process.exitCode=1; }
