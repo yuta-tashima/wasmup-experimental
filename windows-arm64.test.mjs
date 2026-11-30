@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
 import {mkdtempSync,writeFileSync,readFileSync,mkdirSync} from 'node:fs';
 import {join,dirname} from 'node:path';
 import {tmpdir} from 'node:os';
+import {fileURLToPath} from 'node:url';
 import {sandboxToolchain} from './sandbox-toolchain.mjs';
 import {detect,commandAvailable} from './cli.mjs';
 const native=process.platform==='win32'&&process.arch==='arm64';
@@ -38,5 +40,21 @@ test('ARM64 receipts are host-specific and require both language outputs',()=>{
   for(const change of [{platform:undefined},{cppOutput:undefined},{assets:[]}]){
     writeFileSync(receipt,JSON.stringify({...report,...change}));
     assert.throws(()=>sandboxToolchain(dir));
+  }
+});
+
+test('Windows ARM64 rejects both go.mod project commands with a selected native toolchain',{
+  skip: !native || !process.env.WASMUP_TEST_TOOLCHAIN_ROOT,
+},()=>{
+  const cli=fileURLToPath(new URL('./cli.mjs',import.meta.url));
+  const manifest=fileURLToPath(new URL('./examples/project-go/go.mod',import.meta.url));
+  for(const command of ['build-project','run-project']){
+    const result=spawnSync(process.execPath,[cli,'--toolchain-root',process.env.WASMUP_TEST_TOOLCHAIN_ROOT,command,manifest],{
+      encoding:'utf8',shell:false,timeout:30000,
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status,2,result.stderr);
+    assert.match(result.stderr,/unsupported on Windows ARM64 because native TinyGo is unavailable/);
+    assert.equal(result.stdout,'');
   }
 });

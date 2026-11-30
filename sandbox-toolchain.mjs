@@ -123,3 +123,16 @@ export function withTinyGo(selected,directory) {
   if (selected.platform!==tinygo.platform) throw new Error('TinyGo and C/C++ selections must match the host');
   return {...selected,tinygo};
 }
+
+export function selectedTinyGoEnv(t, inherited) {
+  const overrides={GOROOT:t.goRoot,TINYGOROOT:t.tinyRoot,WASMOPT:t.wasmopt,
+    GOPATH:join(t.root,'gopath'),GOCACHE:join(t.root,'gocache'),GOMODCACHE:join(t.root,'gomodcache'),
+    GOENV:'off',GOTOOLCHAIN:'local',GOPROXY:'off',GOSUMDB:'off',GOWORK:'off',CGO_ENABLED:'0',
+    HOME:join(t.root,'home'),USERPROFILE:join(t.root,'home'),LOCALAPPDATA:join(t.root,'localappdata'),
+    APPDATA:join(t.root,'appdata'),XDG_CACHE_HOME:join(t.root,'cache'),XDG_CONFIG_HOME:join(t.root,'config'),
+    // TinyGo uses the Windows inbox cmd.exe for its upstream junction fallback.
+    PATH:join(t.goRoot,'bin')+(process.platform==='win32' ? ';'+join(inherited.SystemRoot || inherited.SYSTEMROOT || 'C:\\Windows','System32') : '')};
+  const blocked=new Set([...Object.keys(overrides),'GOFLAGS','GOOS','GOARCH','TINYGOCACHE','GOPRIVATE','GONOPROXY','GONOSUMDB','GOEXPERIMENT']);
+  const env=Object.fromEntries(Object.entries(inherited).filter(([key])=>!blocked.has(key.toUpperCase())));
+  return {...env,...overrides};
+}

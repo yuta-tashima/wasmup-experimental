@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "name": "hello-project-c",
+  "language": "c",
+  "sources": ["src/main.c", "src/message.c"],
+  "includeDirs": ["include"]
+}

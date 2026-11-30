@@ -4,7 +4,11 @@ import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, readdirSync } from 'node:fs';
 import { detect as detectAdapter } from './adapters.mjs';
-import { sandboxToolchain, withRust, withTinyGo } from './sandbox-toolchain.mjs';
+import { buildProject, readProjectManifest } from './project-build.mjs';
+import { buildCargoProject, readCargoProject } from './cargo-project.mjs';
+import { buildTinyGoProject, readTinyGoProject } from './tinygo-project.mjs';
+import { buildCmakeProject, readCmakeProject, readCmakeTools } from './cmake-project.mjs';
+import { sandboxToolchain, selectedTinyGoEnv, withRust, withTinyGo } from './sandbox-toolchain.mjs';
 import { setupUser, userSelection } from './windows-user.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -29,17 +33,7 @@ function executable(name, selected) {
 export function selectedToolEnv(name, selected, inherited=process.env) {
   if (!selected) return toolEnv(name);
   if (name!=='tinygo' || !selected.tinygo) return inherited;
-  const t=selected.tinygo;
-  const overrides={GOROOT:t.goRoot,TINYGOROOT:t.tinyRoot,WASMOPT:t.wasmopt,
-    GOPATH:join(t.root,'gopath'),GOCACHE:join(t.root,'gocache'),GOMODCACHE:join(t.root,'gomodcache'),
-    GOENV:'off',GOTOOLCHAIN:'local',GOPROXY:'off',GOSUMDB:'off',GOWORK:'off',CGO_ENABLED:'0',
-    HOME:join(t.root,'home'),USERPROFILE:join(t.root,'home'),LOCALAPPDATA:join(t.root,'localappdata'),
-    APPDATA:join(t.root,'appdata'),XDG_CACHE_HOME:join(t.root,'cache'),XDG_CONFIG_HOME:join(t.root,'config'),
-    // TinyGo uses the Windows inbox cmd.exe for its upstream junction fallback.
-    PATH:join(t.goRoot,'bin')+(process.platform==='win32' ? ';'+join(inherited.SystemRoot || inherited.SYSTEMROOT || 'C:\\Windows','System32') : '')};
-  const blocked=new Set([...Object.keys(overrides),'GOFLAGS','GOOS','GOARCH','TINYGOCACHE','GOPRIVATE','GONOPROXY','GONOSUMDB','GOEXPERIMENT']);
-  const env=Object.fromEntries(Object.entries(inherited).filter(([key])=>!blocked.has(key.toUpperCase())));
-  return {...env,...overrides};
+  return selectedTinyGoEnv(selected.tinygo, inherited);
 }
 function toolEnv(name) {
   if (name === 'tinygo') {
@@ -127,6 +121,28 @@ export function main(args) {
 }
 function execute(args, selected) {
   const [action, input] = args;
+  if (action === 'build-cmake' || action === 'run-cmake') {
+    if (args.length !== 3 || !input || !args[2]) {
+      console.error('Usage: wasmup (--toolchain-root <install-run-directory> | --selection-file <selection.json>) ' + action + ' <CMakeLists.txt> <target>');
+      return 2;
+    }
+    if (!selected) {
+      console.error(action + ' requires an existing C/C++ toolchain selected with --toolchain-root or --selection-file');
+      return 2;
+    }
+    return executeCmake(action, input, args[2], selected);
+  }
+  if (action === 'build-project' || action === 'run-project') {
+    if (args.length !== 2 || !input) {
+      console.error('Usage: wasmup (--toolchain-root <install-run-directory> | --selection-file <selection.json>) [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] ' + action + ' <wasmup.json|Cargo.toml|go.mod>');
+      return 2;
+    }
+    if (!selected) {
+      console.error(action + ' requires an existing C/C++ toolchain selected with --toolchain-root or --selection-file');
+      return 2;
+    }
+    return executeProject(action, input, selected);
+  }
   if (action === 'doctor') {
     let missing = false;
     for (const name of ['linux-x64', 'linux-arm64', 'macos-arm64', 'macos-x64','windows-arm64'].includes(selected?.platform) ? ['clang', 'clang++', ...(selected.rust ? ['rustc'] : []), ...(selected.tinygo ? ['tinygo'] : []), 'wasmtime'] : ['clang', 'clang++', 'rustc', 'tinygo', 'wasmtime']) {
@@ -143,7 +159,7 @@ function execute(args, selected) {
     return ['linux-x64', 'linux-arm64', 'macos-arm64', 'macos-x64','windows-arm64'].includes(selected?.platform) && missing ? 3 : 0;
   }
   if (!['build', 'run'].includes(action) || !input) {
-    console.error('Usage: wasmup [--toolchain-root <install-run-directory> | --selection-file <selection.json>] [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] doctor | build <file.c|file.cpp|file.rs|file.go> | run <source-file|file.wasm>\nOpt-in setup: node cli.mjs setup-user <successful-run> [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--user-directory <fresh-absolute-directory>]');
+    console.error('Usage: wasmup [--toolchain-root <install-run-directory> | --selection-file <selection.json>] [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] doctor | build <file.c|file.cpp|file.rs|file.go> | run <source-file|file.wasm>\nWith a selected toolchain: build-project <wasmup.json|Cargo.toml|go.mod> | run-project <wasmup.json|Cargo.toml|go.mod>\nWith a selected toolchain and WASMUP_CMAKE/WASMUP_NINJA: build-cmake <CMakeLists.txt> <target> | run-cmake <CMakeLists.txt> <target>\nOpt-in setup: node cli.mjs setup-user <successful-run> [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--user-directory <fresh-absolute-directory>]');
     return 2;
   }
   const file = resolve(input);
@@ -162,6 +178,74 @@ function execute(args, selected) {
   }
   const result = build(file, selected);
   return typeof result === 'number' ? result : 0;
+}
+function executeCmake(action, input, target, selected) {
+  let project, tools;
+  try {
+    project = readCmakeProject(input, target);
+    tools = readCmakeTools();
+  } catch (error) {
+    console.error('Invalid CMake build input: ' + error.message);
+    return 2;
+  }
+  let moduleFile;
+  try { moduleFile = buildCmakeProject(project, selected, tools); }
+  catch (error) {
+    console.error('CMake build failed: ' + error.message);
+    return 1;
+  }
+  return finishProjectBuild(moduleFile, action === 'run-cmake', selected);
+}
+function executeProject(action, input, selected) {
+  const manifest = basename(resolve(input));
+  if (!['wasmup.json', 'Cargo.toml', 'go.mod'].includes(manifest)) {
+    console.error('Invalid project manifest: Expected a file named wasmup.json, Cargo.toml or go.mod');
+    return 2;
+  }
+  const rust = manifest === 'Cargo.toml';
+  const go = manifest === 'go.mod';
+  if (rust && !selected.rust) {
+    console.error(action + ' with Cargo.toml requires a Rust toolchain selected with --rust-root or a combined --selection-file');
+    return 2;
+  }
+  if (go && selected.platform === 'windows-arm64') {
+    console.error(action + ' with go.mod is unsupported on Windows ARM64 because native TinyGo is unavailable');
+    return 2;
+  }
+  if (go && !selected.tinygo) {
+    console.error(action + ' with go.mod requires a TinyGo toolchain selected with --tinygo-root or a combined --selection-file');
+    return 2;
+  }
+  let project;
+  try {
+    const read = go ? readTinyGoProject : rust ? readCargoProject : readProjectManifest;
+    project = read(input);
+  } catch (error) {
+    console.error('Invalid project manifest: ' + error.message);
+    return 2;
+  }
+  let moduleFile;
+  try {
+    if (go) moduleFile = buildTinyGoProject(project, selected);
+    else if (rust) moduleFile = buildCargoProject(project, selected);
+    else moduleFile = buildProject(project, selected, executable(project.language === 'c' ? 'clang' : 'clang++', selected));
+  } catch (error) {
+    console.error('Project build failed: ' + error.message);
+    return 1;
+  }
+  return finishProjectBuild(moduleFile, action === 'run-project', selected);
+}
+function finishProjectBuild(moduleFile, run, selected) {
+  if (typeof moduleFile === 'number') return moduleFile;
+  console.log('Built: ' + moduleFile);
+  if (!run) return 0;
+  const runtime = spawnSync(executable('wasmtime', selected), ['run', '-C', 'cache=n', moduleFile], {
+    cwd: dirname(moduleFile), stdio: 'inherit', shell: false
+  });
+  if (runtime.error || runtime.signal) {
+    console.error('Project run failed: ' + (runtime.error?.message ?? runtime.signal));
+  }
+  return runtime.status ?? 1;
 }
 function build(file, selected) {
   const adapter = detect(file, selected);

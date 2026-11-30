@@ -1,7 +1,7 @@
-# WASMUP v0.4.0 — Experimental
+# WASMUP v0.5.0 — Experimental
 
-Compile single-file C, C++, Rust and Go (via TinyGo) to WebAssembly/WASI Preview 1 and run
-the result with Wasmtime. This source-only snapshot is MIT licensed.
+Compile single files and small projects in C, C++, Rust and Go (via TinyGo)
+to WebAssembly/WASI Preview 1 and run the result with Wasmtime. This source-only snapshot is MIT licensed.
 
 ## Quick start
 
@@ -62,6 +62,24 @@ to execute a generated WASM module. The activation is per shell session; no
 persistent PATH or profile edits. Existing commands and selections are never
 replaced. Keep the checkout and the retained runs in place.
 
+## Project builds (new in v0.5.0)
+
+After activating a successful setup, try the included samples:
+
+```sh
+wasmup run-project examples/project-c/wasmup.json
+wasmup run-project examples/project-cpp/wasmup.json
+wasmup run-project examples/project-rust/Cargo.toml
+wasmup run-project examples/project-go/go.mod
+```
+
+Skip Go for core-only installations. Replace run-project with build-project
+to compile only. Cargo and Go support is initially restricted to standalone
+packages with no external dependencies. Optional CMake/Ninja integration
+uses explicit existing executable paths; the mixed C/C++ sample was qualified
+on Ubuntu x64 only. See [project builds](PROJECT-BUILDS.md) for setup,
+commands and trust limits.
+
 ## Supported experimental hosts
 
 | Native host | Languages | Prerequisites |
@@ -80,8 +98,9 @@ be user-owned with mode 700. No npm install is required.
 The underlying development implementation passed six native hosted CI jobs:
 Windows Server 2022 x64, Windows 11 ARM64 (core only), Ubuntu 24.04 x64/ARM64
 and macOS 15 x64/ARM64. The jobs exercised unified setup, runtime smoke and
-activation for the supported languages; TinyGo cache isolation was tested on
-the five four-language hosts. Those checks do not certify consumer PCs or
+activation and multi-file project builds for the supported languages; TinyGo
+cache isolation was tested on the five four-language hosts. A separate Ubuntu
+24.04 x64 job passed the CMake/Ninja sample build and execution. Those checks do not certify consumer PCs or
 this separately prepared snapshot's own hosted CI. Ubuntu 22.04 was tested
 for the earlier C/C++ flow, not the unified Rust setup.
 
@@ -103,8 +122,9 @@ for the earlier C/C++ flow, not the unified Rust setup.
   signatures or ongoing integrity checks. Trust only unmodified runs.
 - Without selection, development discovery uses local toolchains or PATH
   and may replace same-name output in dist. This is not the recommended setup.
-- Cargo projects, Go modules, external dependencies, multi-file builds,
-  other CPU architectures, emulation (including Rosetta), musl and WASI Preview 2/3 are not qualified.
+- External Cargo/Go dependencies, arbitrary CMake projects, other CPU
+  architectures, emulation (including Rosetta), musl and WASI Preview 2/3
+  are not qualified.
   Native tools and inputs must be trusted; this is not a security sandbox.
 
 ## Tests

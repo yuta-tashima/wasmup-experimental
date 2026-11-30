@@ -1,7 +1,7 @@
 # TinyGo setup (Experimental)
 
 See the unified quick start in README.md. This release supports single-file Go
-programs compiled with TinyGo to WASI Preview 1. Versions: TinyGo 0.44.0,
+programs and dependency-free module projects compiled with TinyGo to WASI Preview 1. Versions: TinyGo 0.44.0,
 Go 1.27.4, Binaryen 133, Wasmtime 50.0.1.
 
 Supported hosts are Windows x64, Linux x64/ARM64 and macOS x64/ARM64.
@@ -23,5 +23,5 @@ dependency downloads and automatic toolchain switching are disabled in selected
 builds. This is not a sandbox for untrusted programs.
 
 No binary distribution, automatic cleanup or relocation support. Keep
-successful runs and preserve upstream notices. Go modules, external dependencies,
-multi-file builds and consumer machine qualification remain outside the scope.
+successful runs and preserve upstream notices. See [project builds](PROJECT-BUILDS.md) for the supported Go module subset.
+External dependencies and consumer machine qualification remain outside the scope.

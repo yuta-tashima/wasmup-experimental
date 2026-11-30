@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "name": "hello-project-cpp",
+  "language": "cpp",
+  "sources": ["src/main.cpp", "src/message.cpp"],
+  "includeDirs": ["include"]
+}

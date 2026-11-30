@@ -29,6 +29,7 @@ test('TinyGo selection validates receipt, host, pins and dependencies',{skip},()
   assert.throws(()=>withTinyGo(undefined,dir));
   assert.throws(()=>withTinyGo({tinygo:{}},dir));
   assert.equal(withTinyGo({platform:t.platform},dir).tinygo.root,dir);
+  assert.throws(()=>withTinyGo({platform:t.platform==='linux-x64'?'linux-arm64':'linux-x64'},dir),/must match the host/);
   for(const change of [{status:'FAIL'},{host:'wrong'},{run:join(dir,'other')},{versions:{}},{assets:[]}]){
     writeFileSync(join(dir,'result.json'),JSON.stringify({...receipt,...change}));
     assert.throws(()=>tinyGoToolchain(dir),/successful pinned TinyGo/);

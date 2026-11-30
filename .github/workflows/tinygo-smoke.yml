@@ -1,4 +1,4 @@
-name: Native setup qualification (manual)
+name: Native setup and project qualification (manual)
 on:
   workflow_dispatch:
 permissions:
@@ -31,7 +31,12 @@ jobs:
           . (Join-Path $s[0].FullName 'activate.ps1')
           wasmup run hello_go.go
           if ($LASTEXITCODE -ne 0 -or $env:PATH -cne $before) { throw 'Activation failed or changed PATH' }
-          node --test cli.test.mjs tinygo-plan.test.mjs tinygo-selection.test.mjs
+          $selection=Get-Content (Join-Path $s[0].FullName 'selection.json') -Raw | ConvertFrom-Json
+          $env:WASMUP_TEST_TOOLCHAIN_ROOT=$selection.toolchainRoot
+          $env:WASMUP_TEST_RUST_ROOT=$selection.rustRoot
+          $env:WASMUP_TEST_TINYGO_ROOT=$selection.tinygoRoot
+          if (!$env:WASMUP_TEST_TOOLCHAIN_ROOT -or !$env:WASMUP_TEST_RUST_ROOT -or !$env:WASMUP_TEST_TINYGO_ROOT) { throw 'Expected C/C++, Rust and TinyGo selections' }
+          node --test cli.test.mjs tinygo-plan.test.mjs tinygo-selection.test.mjs project-build.test.mjs cargo-project.test.mjs tinygo-project.test.mjs project-build.integration.test.mjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
   windows-arm64-core:
     runs-on: windows-11-arm
@@ -63,7 +68,11 @@ jobs:
           wasmup run hello_go.go
           if ($LASTEXITCODE -ne 2) { throw 'Unsupported Go must be rejected' }
           if ($env:PATH -cne $before) { throw 'PATH changed' }
-          node --test architecture-plan.test.mjs windows-arm64.test.mjs
+          $selection=Get-Content (Join-Path $s[0].FullName 'selection.json') -Raw | ConvertFrom-Json
+          $env:WASMUP_TEST_TOOLCHAIN_ROOT=$selection.toolchainRoot
+          $env:WASMUP_TEST_RUST_ROOT=$selection.rustRoot
+          if (!$env:WASMUP_TEST_TOOLCHAIN_ROOT -or !$env:WASMUP_TEST_RUST_ROOT) { throw 'Expected C/C++ and Rust selections' }
+          node --test architecture-plan.test.mjs windows-arm64.test.mjs project-build.test.mjs cargo-project.test.mjs tinygo-project.test.mjs project-build.integration.test.mjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
   posix:
     strategy:
@@ -112,4 +121,12 @@ jobs:
           wasmup run hello_go.go
           test "$PATH" = "$before"
           python -B test_install_rust_posix.py
-          node --test cli.test.mjs tinygo-plan.test.mjs setup.test.mjs architecture-plan.test.mjs
+          selection="$(dirname "${s[0]}")/selection.json"
+          WASMUP_TEST_TOOLCHAIN_ROOT="$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).toolchainRoot' "$selection")"
+          WASMUP_TEST_RUST_ROOT="$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).rustRoot' "$selection")"
+          WASMUP_TEST_TINYGO_ROOT="$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).tinygoRoot' "$selection")"
+          test -d "$WASMUP_TEST_TOOLCHAIN_ROOT"
+          test -d "$WASMUP_TEST_RUST_ROOT"
+          test -d "$WASMUP_TEST_TINYGO_ROOT"
+          export WASMUP_TEST_TOOLCHAIN_ROOT WASMUP_TEST_RUST_ROOT WASMUP_TEST_TINYGO_ROOT
+          node --test cli.test.mjs tinygo-plan.test.mjs setup.test.mjs architecture-plan.test.mjs project-build.test.mjs cargo-project.test.mjs tinygo-project.test.mjs project-build.integration.test.mjs

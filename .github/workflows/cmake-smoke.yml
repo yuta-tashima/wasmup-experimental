@@ -1,0 +1,36 @@
+name: CMake sample qualification (manual)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ubuntu-x64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          persist-credentials: false
+      - name: Qualify the self-contained CMake sample
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = x86_64
+          test "$(node -p process.arch)" = x64
+          [[ ! -e .sandbox && ! -L .sandbox ]]
+          WASMUP_CMAKE="$(type -P cmake)"
+          WASMUP_NINJA="$(type -P ninja)"
+          for tool in "$WASMUP_CMAKE" "$WASMUP_NINJA"; do
+            [[ "$tool" = /* && -f "$tool" && -x "$tool" ]]
+            "$tool" --version
+          done
+          export WASMUP_CMAKE WASMUP_NINJA
+          python3 -B install-linux.py --install
+          shopt -s nullglob
+          runs=("$PWD"/.sandbox/linux-c-hello-*)
+          test "${#runs[@]}" = 1
+          export WASMUP_TEST_TOOLCHAIN_ROOT="${runs[0]}"
+          node --test cmake-project.test.mjs cmake-project.integration.test.mjs

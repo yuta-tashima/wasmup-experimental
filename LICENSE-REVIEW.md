@@ -97,3 +97,9 @@ The same pinned upstream versions are used on additional native CPU architecture
 This remains source-only distribution. The existing upstream license references
 apply to the reviewed projects; additional host archive contents and transitive
 runtime inventories are not cleared for binary redistribution.
+
+## v0.5.0 scope
+
+New project adapters and examples are source-only. Optional CMake and Ninja
+are user-provided tools, not bundled or downloaded by WASMUP. The existing
+upstream binary redistribution exclusions remain in force.
