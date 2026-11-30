@@ -1,7 +1,39 @@
-# WASMUP v0.5.0 — Experimental
+# WASMUP
 
-Compile single files and small projects in C, C++, Rust and Go (via TinyGo)
-to WebAssembly/WASI Preview 1 and run the result with Wasmtime. This source-only snapshot is MIT licensed.
+**One workflow. Four languages. WebAssembly.**
+
+Build and run C, C++, Rust and Go (via TinyGo) programs with one command-line
+workflow for WASI Preview 1. Spend less time assembling toolchains and more
+time writing code.
+
+[v0.5.0 Experimental](https://github.com/yuta-tashima/wasmup-experimental/releases/tag/v0.5.0) · [MIT License](LICENSE) · Windows / Linux / macOS
+
+After setup and activation:
+
+```sh
+wasmup run hello.c
+wasmup run hello.rs
+wasmup run hello_go.go
+```
+
+![WASMUP terminal demo: four languages and multi-file Rust and Go projects](docs/wasmup-demo.gif)
+
+*Replay of actual Windows x64 commands after setup. Build paths are shortened,
+compiler chatter is omitted, and timing is compressed for readability.*
+
+## Why WASMUP?
+
+- **One setup workflow** for the supported C, C++, Rust and Go toolchains.
+- **Verified downloads:** pinned versions and recorded SHA-256 hashes.
+- **One CLI:** build or run individual source files and small multi-file projects.
+- **No permanent PATH or shell profile changes:** activate only for your session.
+- **Keep your previous builds:** selected builds retain their artifacts.
+
+Start with a Hello World example, or try a small project. Go requires TinyGo
+and is not supported on native Windows ARM64. Cargo and Go module support
+is currently limited to projects without external dependencies.
+
+[Quick start](#quick-start) · [Project builds](#project-builds-new-in-v050) · [Supported hosts](#supported-experimental-hosts) · [Limitations](#advanced-and-recovery)
 
 ## Quick start
 
@@ -9,7 +41,11 @@ Use a trusted, ordinary user-owned checkout with native Node.js and the host
 prerequisites below. Do not run as administrator/root. Several GiB of disk
 space and HTTPS access to GitHub, static.rust-lang.org and go.dev (including HTTPS redirects) are needed.
 
+Clone the repository (or download the source from the release page):
+
 ```sh
+git clone https://github.com/yuta-tashima/wasmup-experimental.git
+cd wasmup-experimental
 node setup.mjs --plan
 node setup.mjs --install
 ```
@@ -48,10 +84,22 @@ other hosts, TinyGo is not required (Windows x64 reports it as `missing`;
 Linux/macOS omit the line). If an expected tool is missing, check that you
 sourced the activation command from a successful setup before proceeding.
 
-Now try compiling and running the examples:
+Now try your first C program:
 
 ```sh
 wasmup run hello.c
+```
+
+Expected output (build path abbreviated):
+
+```text
+Built: <workspace>/hello.wasm
+Hello from WASMUP
+```
+
+Try the other language examples:
+
+```sh
 wasmup run hello_cpp.cpp
 wasmup run hello.rs
 wasmup run hello_go.go  # skip for core-only setups, including Windows ARM64
