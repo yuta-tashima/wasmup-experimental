@@ -7,7 +7,9 @@ import { resolve } from 'node:path';
 const hosts = {
   'win32/x64': ['windows-amd64.zip','x86_64-windows'],
   'linux/x64': ['linux-amd64.tar.gz','x86_64-linux'],
+  'linux/arm64': ['linux-arm64.tar.gz','aarch64-linux'],
   'darwin/arm64': ['darwin-arm64.tar.gz','arm64-macos'],
+  'darwin/x64': ['darwin-amd64.tar.gz','x86_64-macos'],
 };
 export function tinyGoPlan(host, pins = JSON.parse(readFileSync(new URL('./scripts/official-pins-tinygo.json', import.meta.url),'utf8'))) {
   if (!Object.hasOwn(hosts,host)) throw new Error('Unsupported TinyGo host: '+host);

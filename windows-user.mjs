@@ -11,7 +11,7 @@ export function userSelection(file) {
     throw new Error('Invalid user selection');
   }
   let selected = sandboxToolchain(config.toolchainRoot);
-  const expected = process.platform === 'win32' ? undefined : process.platform === 'linux' ? 'linux-x64' : 'macos-arm64';
+  const expected = process.platform === 'win32' ? (process.arch==='arm64'?'windows-arm64':undefined) : process.platform === 'linux' ? 'linux-'+process.arch : 'macos-'+process.arch;
   if (selected.platform !== expected) throw new Error('Selection does not match this host');
   if (config.rustRoot !== undefined) {
     if (typeof config.rustRoot !== 'string' || !isAbsolute(config.rustRoot)) throw new Error('Invalid Rust selection');
@@ -36,7 +36,7 @@ export function setupUser(args, cli) {
     options.set(args[i], args[i+1]);
   }
   let selected = sandboxToolchain(args[0]);
-  const expected = windows ? undefined : process.platform === 'linux' ? 'linux-x64' : 'macos-arm64';
+  const expected = windows ? (process.arch==='arm64'?'windows-arm64':undefined) : process.platform === 'linux' ? 'linux-'+process.arch : 'macos-'+process.arch;
   if (selected.platform !== expected) throw new Error('Selection does not match this host');
   if (options.has('--rust-root')) selected = withRust(selected, options.get('--rust-root'));
   if (options.has('--tinygo-root')) selected = withTinyGo(selected, options.get('--tinygo-root'));

@@ -81,3 +81,18 @@ No signatures or attestations were verified. They apply only to these exact arm6
 macOS CLI archives; Intel, Linux, C API and other variants are excluded.
 The installer compares downloaded bytes to these pins before inspecting/extracting.
 See [README.md](README.md#tested-scope) for actual execution evidence.
+
+## v0.4.0 additional native hosts
+
+The following separately pinned manifests record official SHA256 values for
+the matching native host downloads:
+
+- [Linux ARM64](scripts/official-pins-linux-arm64.json)
+- [Intel macOS x64](scripts/official-pins-macos-x64.json)
+- [Windows ARM64](scripts/official-pins-windows-arm64.json)
+- [TinyGo, Go, Binaryen](scripts/official-pins-tinygo.json)
+- [Initial expansion inventory](scripts/architecture-expansion-pins.json)
+
+The installers retain their exact version and archive checks. Rustup bootstrap
+pins are in the Rust installers. Windows ARM64 uses the MSVC host distribution;
+TinyGo remains unavailable natively there. No signatures are verified.

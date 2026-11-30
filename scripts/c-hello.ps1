@@ -1,5 +1,5 @@
 #requires -Version 5.1
-<# Windows x64 C/C++ trial. Every invocation creates a new retained sandbox.
+<# Windows x64/ARM64 C/C++ trial. Every invocation creates a new retained sandbox.
    No dependencies beyond Windows PowerShell and Windows' inbox tar.exe.
    -ArchiveDirectory optionally supplies the two exact, already downloaded assets.
 #>
@@ -8,10 +8,15 @@ param([switch]$Plan, [string]$ArchiveDirectory)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $root = Split-Path -Parent $PSScriptRoot
-$pins = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'official-pins.json') -Raw | ConvertFrom-Json
+$arm = $env:PROCESSOR_ARCHITECTURE -eq 'ARM64'
+$sdkArch = if ($arm) { 'arm64' } else { 'x86_64' }
+$runtimeArch = if ($arm) { 'aarch64' } else { 'x86_64' }
+$pinFile = if ($arm) { 'official-pins-windows-arm64.json' } else { 'official-pins.json' }
+$pins = Get-Content -LiteralPath (Join-Path $PSScriptRoot $pinFile) -Raw | ConvertFrom-Json
+if ($arm -and $pins.platform -cne 'windows-arm64') { throw 'Invalid ARM64 manifest' }
 $specs = @(
-    @('wasi-sdk', '34', 'wasi-sdk-34.0-x86_64-windows', '.tar.gz', 'WebAssembly/wasi-sdk', 'wasi-sdk-34'),
-    @('wasmtime', '50.0.1', 'wasmtime-v50.0.1-x86_64-windows', '.zip', 'bytecodealliance/wasmtime', 'v50.0.1')
+    @('wasi-sdk', '34', "wasi-sdk-34.0-$sdkArch-windows", '.tar.gz', 'WebAssembly/wasi-sdk', 'wasi-sdk-34'),
+    @('wasmtime', '50.0.1', "wasmtime-v50.0.1-$runtimeArch-windows", '.zip', 'bytecodealliance/wasmtime', 'v50.0.1')
 )
 if ($pins.schemaVersion -ne 1 -or @($pins.assets).Count -ne 2) { throw 'Invalid pin manifest' }
 $assets = @(foreach ($s in $specs) {
@@ -25,7 +30,7 @@ if ($Plan) {
     [pscustomobject]@{ command = 'powershell.exe -NoProfile -File .\install.ps1 -Install'; assets = $assets; destination = '.sandbox/c-hello-<new GUID>'; extraction = 'Windows inbox tar.exe'; output = 'Hello from WASMUP' } | ConvertTo-Json -Depth 5
     exit 0
 }
-if ([Environment]::OSVersion.Platform -ne 'Win32NT' -or [Environment]::GetEnvironmentVariable('PROCESSOR_ARCHITECTURE') -ne 'AMD64') { throw 'Requires Windows x64 PowerShell' }
+if ([Environment]::OSVersion.Platform -ne 'Win32NT' -or $env:PROCESSOR_ARCHITECTURE -notin @('AMD64','ARM64') -or $env:PROCESSOR_ARCHITEW6432 -eq 'ARM64' -or -not [Environment]::Is64BitProcess) { throw 'Requires native Windows x64 or ARM64 PowerShell' }
 $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
 if (-not (Test-Path -LiteralPath $tar -PathType Leaf)) { throw 'Windows inbox tar.exe is required' }
 $curl = Join-Path $env:SystemRoot 'System32\curl.exe'
@@ -166,9 +171,9 @@ try {
             $reports += [pscustomobject]@{ archive = $asset.archive; sha256 = $actual; entries = $names.Count }
         } finally { $locked.Dispose() }
     }
-    $clang = Join-Path $tools 'wasi-sdk\wasi-sdk-34.0-x86_64-windows\bin\clang.exe'
-    $sysroot = Join-Path $tools 'wasi-sdk\wasi-sdk-34.0-x86_64-windows\share\wasi-sysroot'
-    $wasmtime = Join-Path $tools 'wasmtime\wasmtime-v50.0.1-x86_64-windows\wasmtime.exe'
+    $clang = Join-Path $tools "wasi-sdk\wasi-sdk-34.0-$sdkArch-windows\bin\clang.exe"
+    $sysroot = Join-Path $tools "wasi-sdk\wasi-sdk-34.0-$sdkArch-windows\share\wasi-sysroot"
+    $wasmtime = Join-Path $tools "wasmtime\wasmtime-v50.0.1-$runtimeArch-windows\wasmtime.exe"
     $clangVersion = @(& $clang --version); if ($LASTEXITCODE -ne 0) { throw 'Clang version check failed' }
     $runtimeVersion = @(& $wasmtime --version); if ($LASTEXITCODE -ne 0 -or $runtimeVersion[0] -notmatch '\Awasmtime 50\.0\.1(?:\s|$)') { throw 'Wasmtime version check failed' }
     $source = Join-Path $workspace 'hello.c'
@@ -178,7 +183,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'C compilation failed' }
     $output = @(& $wasmtime run $wasm)
     if ($LASTEXITCODE -ne 0 -or ($output -join "`n") -cne 'Hello from WASMUP') { throw 'Hello World output mismatch' }
-    $clangCpp = Join-Path $tools 'wasi-sdk\wasi-sdk-34.0-x86_64-windows\bin\clang++.exe'
+    $clangCpp = Join-Path $tools "wasi-sdk\wasi-sdk-34.0-$sdkArch-windows\bin\clang++.exe"
     $cppVersion = @(& $clangCpp --version); if ($LASTEXITCODE -ne 0) { throw 'Clang++ version check failed' }
     $cppSource = Join-Path $workspace 'hello_cpp.cpp'
     $cppWasm = Join-Path $workspace 'hello_cpp.wasm'
@@ -188,6 +193,7 @@ try {
     $cppOutput = @(& $wasmtime run $cppWasm)
     if ($LASTEXITCODE -ne 0 -or ($cppOutput -join "`n") -cne 'Hello from C++ WASMUP') { throw 'C++ Hello World output mismatch' }
     $report = [pscustomobject]@{ status = 'PASS'; run = $run; assets = $reports; clang = $clangVersion; clangCpp = $cppVersion; wasmtime = $runtimeVersion; output = $output; wasm = $wasm; cppOutput = $cppOutput; cppWasm = $cppWasm }
+    if ($arm) { $report | Add-Member -NotePropertyName platform -NotePropertyValue 'windows-arm64' }
     Write-NewText (Join-Path $run 'result.json') ($report | ConvertTo-Json -Depth 5)
     Write-Output 'Hello from WASMUP'
     Write-Output 'Hello from C++ WASMUP'

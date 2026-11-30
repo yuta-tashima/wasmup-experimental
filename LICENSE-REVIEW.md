@@ -90,3 +90,10 @@ referenced in THIRD-PARTY-NOTICES.md. Their archives, installed tools, caches
 and generated WASM are excluded. The WASMUP MIT selection remains unchanged.
 Redistribution of those upstream binaries or linked runtime code requires a
 separate complete inventory and license review. No such clearance is claimed.
+
+## v0.4.0 scope
+
+The same pinned upstream versions are used on additional native CPU architectures.
+This remains source-only distribution. The existing upstream license references
+apply to the reviewed projects; additional host archive contents and transitive
+runtime inventories are not cleared for binary redistribution.

@@ -7,10 +7,11 @@ param(
 $ErrorActionPreference = 'Stop'
 $rustupVersion = '1.29.2'
 $rustVersion = '1.99.1'
-$hostTriple = 'x86_64-pc-windows-gnu'
+$arm = $env:PROCESSOR_ARCHITECTURE -eq 'ARM64'
+$hostTriple = if ($arm) { 'aarch64-pc-windows-msvc' } else { 'x86_64-pc-windows-gnu' }
 $target = 'wasm32-wasip1'
 $initUrl = "https://static.rust-lang.org/rustup/archive/$rustupVersion/$hostTriple/rustup-init.exe"
-$initHash = 'd2845ad914acf5add202100c0a7ddf19ab1c3e52521e12841bafff13888e49bb'
+$initHash = if ($arm) { '58005a321c5dcb9c4457c0a13bb5d6a56a5793efaef429004edaa1db33019b59' } else { 'd2845ad914acf5add202100c0a7ddf19ab1c3e52521e12841bafff13888e49bb' }
 $manifestUrl = "https://static.rust-lang.org/dist/channel-rust-$rustVersion.toml"
 $manifestHash = 'fb152be80975c194aa5fc684b2aec3a6e14e2b855efe2faa4e5f8ae6e590f463'
 $root = $PSScriptRoot
@@ -25,8 +26,8 @@ Write-Output "Manifest SHA256: $manifestHash"
 Write-Output 'Destination: .sandbox/rust-setup-<unique-id>; no existing toolchains or persistent PATH changes.'
 if (-not $Install) { Write-Output 'PLAN ONLY: no files written or downloads performed.'; return }
 
-if ($env:OS -ne 'Windows_NT' -or $env:PROCESSOR_ARCHITECTURE -ne 'AMD64' -or -not [Environment]::Is64BitProcess) {
-    throw 'This experimental installer requires native Windows x64 PowerShell.'
+if ($env:OS -ne 'Windows_NT' -or $env:PROCESSOR_ARCHITECTURE -notin @('AMD64','ARM64') -or $env:PROCESSOR_ARCHITEW6432 -eq 'ARM64' -or -not [Environment]::Is64BitProcess) {
+    throw 'This experimental installer requires native Windows x64 or ARM64 PowerShell.'
 }
 function Assert-OrdinaryDirectory([string]$Path) {
     $item = Get-Item -LiteralPath $Path -Force
@@ -86,7 +87,7 @@ try {
     $bytes = [IO.File]::ReadAllBytes($module)
     if ($bytes.Length -lt 8 -or [BitConverter]::ToString($bytes,0,8) -ne '00-61-73-6D-01-00-00-00') { throw 'Unexpected WASM header.' }
     if ($userPath -cne [Environment]::GetEnvironmentVariable('PATH','User') -or $machinePath -cne [Environment]::GetEnvironmentVariable('PATH','Machine')) { throw 'Persistent PATH changed unexpectedly.' }
-    [ordered]@{ status='PASS'; rustup=$rustupVersion; rust=$rustVersion; host=$hostTriple; target=$target; bootstrapSha256=$initHash; manifestSha256=$manifestHash; smoke='compiled WASM; runtime not tested by installer' } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $run 'result.json') -Encoding UTF8
+    [ordered]@{ status='PASS'; run=$run; rustup=$rustupVersion; rust=$rustVersion; host=$hostTriple; target=$target; bootstrapSha256=$initHash; manifestSha256=$manifestHash; smoke='compiled WASM; runtime not tested by installer' } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $run 'result.json') -Encoding UTF8
     Write-Output "PASS: $version; built $module"
 } finally {
     foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name,$original[$name],'Process') }

@@ -20,7 +20,9 @@ LIMIT = 512 * 1024**2
 EXPANDED = 4 * 1024**3
 HOSTS = {("Windows", "AMD64"): "win32/x64",
          ("Linux", "x86_64"): "linux/x64",
-         ("Darwin", "arm64"): "darwin/arm64"}
+         ("Linux", "aarch64"): "linux/arm64",
+         ("Darwin", "arm64"): "darwin/arm64",
+         ("Darwin", "x86_64"): "darwin/x64"}
 TOPS = {"tinygo": "tinygo", "go": "go", "binaryen": "binaryen-version_133"}
 
 class HTTPSOnly(urllib.request.HTTPRedirectHandler):

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Private Linux x64 C/C++ trial; explicit install, fresh retained runs, no PATH edits."""
+"""Linux x64/ARM64 C/C++ trial; explicit install, fresh retained runs, no PATH edits."""
 import argparse
 import hashlib
 import http.client
@@ -34,13 +34,23 @@ class HTTPSRedirects(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def pins():
-    record = json.loads(MANIFEST.read_text(encoding='utf-8'))
-    specs = [('wasi-sdk', '34', 'wasi-sdk-34.0-x86_64-linux', '.tar.gz',
+def native_linux_platform():
+    return 'linux-arm64' if sys.platform == 'linux' and platform.machine().lower() in ('aarch64', 'arm64') else 'linux-x64'
+
+
+def pins(host=None):
+    host = host or native_linux_platform()
+    if host not in ('linux-x64', 'linux-arm64'):
+        raise ValueError('Unsupported Linux pin platform')
+    manifest = MANIFEST if host == 'linux-x64' else ROOT / 'scripts' / 'official-pins-linux-arm64.json'
+    record = json.loads(manifest.read_text(encoding='utf-8'))
+    sdk_arch = 'arm64' if host == 'linux-arm64' else 'x86_64'
+    runtime_arch = 'aarch64' if host == 'linux-arm64' else 'x86_64'
+    specs = [('wasi-sdk', '34', f'wasi-sdk-34.0-{sdk_arch}-linux', '.tar.gz',
               'WebAssembly/wasi-sdk', 'wasi-sdk-34'),
-             ('wasmtime', '50.0.1', 'wasmtime-v50.0.1-x86_64-linux', '.tar.xz',
+             ('wasmtime', '50.0.1', f'wasmtime-v50.0.1-{runtime_arch}-linux', '.tar.xz',
               'bytecodealliance/wasmtime', 'v50.0.1')]
-    if record['schemaVersion'] != 1 or record['platform'] != 'linux-x64' or len(record['assets']) != 2:
+    if record['schemaVersion'] != 1 or record['platform'] != host or len(record['assets']) != 2:
         raise ValueError('Invalid Linux pin manifest')
     for asset, (name, version, directory, suffix, repo, tag) in zip(record['assets'], specs):
         expected = dict(name=name, version=version, directory=directory, archive=directory + suffix,
@@ -201,11 +211,13 @@ def run_checked(args):
 
 
 def install(assets, archive_directory=None):
-    if sys.platform != 'linux' or platform.machine().lower() not in ('x86_64', 'amd64'):
-        raise ValueError('Installation requires Linux x64; macOS/ARM64 are deferred')
+    if sys.platform != 'linux' or platform.machine().lower() not in ('x86_64', 'amd64', 'aarch64', 'arm64'):
+        raise ValueError('Installation requires native Linux x64 or ARM64')
+    if assets != pins():
+        raise ValueError('Install assets must match native host pins')
     run = Path(tempfile.mkdtemp(prefix='linux-c-hello-', dir=sandbox_parent(ROOT)))
     print('Retained run: ' + str(run), flush=True)
-    report = dict(status='FAIL', platform='linux-x64', run=str(run), assets=[], output=[])
+    report = dict(status='FAIL', platform=native_linux_platform(), run=str(run), assets=[], output=[])
     try:
         (run / 'downloads').mkdir()
         (run / 'tools').mkdir()
@@ -271,7 +283,7 @@ def main():
     if not args.install and not args.plan:
         parser.print_help()
     elif args.plan:
-        print(json.dumps(dict(platform='linux-x64', assets=pins(), destination='.sandbox/linux-c-hello-<unique>', readOnly=True), indent=2))
+        print(json.dumps(dict(platform=native_linux_platform(), assets=pins(), destination='.sandbox/linux-c-hello-<unique>', readOnly=True), indent=2))
     else:
         install(pins(), args.archive_directory)
 

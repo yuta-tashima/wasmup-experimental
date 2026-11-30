@@ -67,6 +67,46 @@
         "url": "https://github.com/WebAssembly/binaryen/releases/download/version_133/binaryen-version_133-arm64-macos.tar.gz",
         "sha256": "ad66da82ac13f163e424b1643f16c6dfcccc98b5966296b43e52d3cab04f84a8"
       }
+    ],
+    "linux/arm64": [
+      {
+        "name": "tinygo",
+        "archive": "tinygo0.44.0.linux-arm64.tar.gz",
+        "url": "https://github.com/tinygo-org/tinygo/releases/download/v0.44.0/tinygo0.44.0.linux-arm64.tar.gz",
+        "sha256": "48cece9e1e886a176caad0918182d90f8348ad3084774e6239f42e5e11e40990"
+      },
+      {
+        "name": "go",
+        "archive": "go1.27.4.linux-arm64.tar.gz",
+        "url": "https://go.dev/dl/go1.27.4.linux-arm64.tar.gz",
+        "sha256": "3392582988a273a87ab5043ee1b2c9c17a2c3c00580bf9326c47a2e0aaaeac92"
+      },
+      {
+        "name": "binaryen",
+        "archive": "binaryen-version_133-aarch64-linux.tar.gz",
+        "url": "https://github.com/WebAssembly/binaryen/releases/download/version_133/binaryen-version_133-aarch64-linux.tar.gz",
+        "sha256": "89c07ea56faf38d0fbecf36ca8ec0721756716185f265b568e133d427f299bf8"
+      }
+    ],
+    "darwin/x64": [
+      {
+        "name": "tinygo",
+        "archive": "tinygo0.44.0.darwin-amd64.tar.gz",
+        "url": "https://github.com/tinygo-org/tinygo/releases/download/v0.44.0/tinygo0.44.0.darwin-amd64.tar.gz",
+        "sha256": "405b8241e20825cd3e7267706eb27c4f40fe372f3548a4d7f80ef2eb640957a7"
+      },
+      {
+        "name": "go",
+        "archive": "go1.27.4.darwin-amd64.tar.gz",
+        "url": "https://go.dev/dl/go1.27.4.darwin-amd64.tar.gz",
+        "sha256": "2b799377704ef12db39bd254995d5c348c9cc8d86562ca817724390e56c38f43"
+      },
+      {
+        "name": "binaryen",
+        "archive": "binaryen-version_133-x86_64-macos.tar.gz",
+        "url": "https://github.com/WebAssembly/binaryen/releases/download/version_133/binaryen-version_133-x86_64-macos.tar.gz",
+        "sha256": "13a9b90be775c6389ce3d1f879cb8627bea56708ba8c122983941d53a8199b95"
+      }
     ]
   }
 }

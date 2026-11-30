@@ -58,7 +58,7 @@ Install and verify C and C++ Hello World (run in Windows PowerShell)
   Set-Location -LiteralPath $quotedRoot
   powershell.exe -NoProfile -File .\install.ps1 -Install
 
-Requires Windows x64, Windows PowerShell 5.1 or later, inbox tar.exe and curl.exe,
+Requires native Windows x64 or ARM64, Windows PowerShell 5.1 or later, inbox tar.exe and curl.exe,
 and HTTPS access to GitHub. No administrator or Node.js installation is needed.
 Uses pinned WASI SDK 34 and Wasmtime 50.0.1 from scripts/official-pins.json.
 Checks SHA256 and native archive names/types before extracting into a fresh

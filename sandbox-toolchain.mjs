@@ -5,41 +5,49 @@ import { dirname, join, resolve } from 'node:path';
 export function sandboxToolchain(directory) {
   const root = resolve(directory);
   const report = JSON.parse(readFileSync(join(root, 'result.json'), 'utf8').replace(/^\uFEFF/, ''));
-  const linux = report.platform === 'linux-x64';
-  const mac = report.platform === 'macos-arm64';
+  const linux = ['linux-x64','linux-arm64'].includes(report.platform);
+  const linuxArm = report.platform === 'linux-arm64';
+  const mac = ['macos-arm64','macos-x64'].includes(report.platform);
+  const macIntel = report.platform === 'macos-x64';
   const posix = linux || mac;
-  if (report.platform !== undefined && !posix) throw new Error('Unsupported install platform');
-  if (linux && (process.platform !== 'linux' || process.arch !== 'x64')) {
-    throw new Error('Linux x64 install requires a Linux x64 host');
+  const windowsArm = report.platform === 'windows-arm64';
+  if (windowsArm && (process.platform !== 'win32' || process.arch !== 'arm64')) throw new Error('Windows ARM64 receipt requires native Windows ARM64');
+  if (report.platform === undefined && process.platform === 'win32' && process.arch === 'arm64') throw new Error('Windows x64 receipt cannot be used on ARM64');
+  if (report.platform !== undefined && !posix && !windowsArm) throw new Error('Unsupported install platform');
+  if (linux && (process.platform !== 'linux' || process.arch !== (linuxArm ? 'arm64' : 'x64'))) {
+    throw new Error('Linux '+(linuxArm?'ARM64':'x64')+' install requires a matching Linux host');
   }
-  if (mac && (process.platform !== 'darwin' || process.arch !== 'arm64')) {
-    throw new Error('macOS arm64 install requires a native macOS arm64 host');
+  if (mac && (process.platform !== 'darwin' || process.arch !== (macIntel ? 'x64' : 'arm64'))) {
+    throw new Error('macOS install requires a native macOS '+(macIntel?'x64':'arm64')+' host');
   }
-  const pins = JSON.parse(readFileSync(new URL(mac ? './scripts/official-pins-macos-arm64.json' : linux ? './scripts/official-pins-linux-x64.json' : './scripts/official-pins.json', import.meta.url), 'utf8'));
+  const pins = JSON.parse(readFileSync(new URL(posix || windowsArm ? './scripts/official-pins-'+report.platform+'.json' : './scripts/official-pins.json', import.meta.url), 'utf8'));
   if (report.status !== 'PASS' || typeof report.run !== 'string' || resolve(report.run) !== root ||
       JSON.stringify(report.output) !== JSON.stringify(['Hello from WASMUP']) ||
       (report.cppOutput !== undefined && JSON.stringify(report.cppOutput) !== JSON.stringify(['Hello from C++ WASMUP'])) ||
-      (mac && JSON.stringify(report.cppOutput) !== JSON.stringify(['Hello from C++ WASMUP'])) ||
+      ((mac || windowsArm) && JSON.stringify(report.cppOutput) !== JSON.stringify(['Hello from C++ WASMUP'])) ||
       !Array.isArray(report.assets) || report.assets.length !== pins.assets.length ||
       !pins.assets.every(pin => report.assets.filter(asset => asset.archive === pin.archive &&
         asset.sha256 === pin.sha256 && Number.isInteger(asset.entries) && asset.entries > 0).length === 1)) {
     throw new Error('Expected a successful ' + (mac ? 'install-macos.py' : linux ? 'install-linux.py' : 'install.ps1') + ' result.json matching official pins and this run directory');
   }
-  const sdkRoot = join(root, 'tools', 'wasi-sdk', mac ? 'wasi-sdk-34.0-arm64-macos' : linux ? 'wasi-sdk-34.0-x86_64-linux' : 'wasi-sdk-34.0-x86_64-windows');
-  const runtimeRoot = join(root, 'tools', 'wasmtime', mac ? 'wasmtime-v50.0.1-aarch64-macos' : linux ? 'wasmtime-v50.0.1-x86_64-linux' : 'wasmtime-v50.0.1-x86_64-windows');
-  for (const file of [join(sdkRoot, 'bin', posix ? 'clang' : 'clang.exe'), join(runtimeRoot, posix ? 'wasmtime' : 'wasmtime.exe'), ...(mac ? [join(sdkRoot, 'bin', 'clang++')] : [])]) {
+  const sdkRoot = join(root, 'tools', 'wasi-sdk', mac ? 'wasi-sdk-34.0-'+(macIntel?'x86_64':'arm64')+'-macos' : linux ? 'wasi-sdk-34.0-'+(linuxArm?'arm64':'x86_64')+'-linux' : 'wasi-sdk-34.0-'+(windowsArm?'arm64':'x86_64')+'-windows');
+  const runtimeRoot = join(root, 'tools', 'wasmtime', mac ? 'wasmtime-v50.0.1-'+(macIntel?'x86_64':'aarch64')+'-macos' : linux ? 'wasmtime-v50.0.1-'+(linuxArm?'aarch64':'x86_64')+'-linux' : 'wasmtime-v50.0.1-'+(windowsArm?'aarch64':'x86_64')+'-windows');
+  for (const file of [join(sdkRoot, 'bin', posix ? 'clang' : 'clang.exe'), join(runtimeRoot, posix ? 'wasmtime' : 'wasmtime.exe'), ...(mac || windowsArm ? [join(sdkRoot, 'bin', windowsArm?'clang++.exe':'clang++')] : [])]) {
     if (!statSync(file).isFile()) throw new Error('Missing installed tool: ' + file);
   }
   if (!statSync(join(sdkRoot, 'share', 'wasi-sysroot')).isDirectory()) throw new Error('Missing installed sysroot');
   if (!statSync(join(root, 'workspace')).isDirectory()) throw new Error('Missing install workspace');
-  return { root, sdkRoot, runtimeRoot, ...(posix ? { platform: report.platform } : {}) };
+  return { root, sdkRoot, runtimeRoot, ...(posix || windowsArm ? { platform: report.platform } : {}) };
 }
 
 
 // Select only a trusted successful Rust trial; never use its rustup proxy or PATH.
 const rustHosts = {
+  'win32/arm64': { platform:'windows-arm64', host:'aarch64-pc-windows-msvc', pin:'58005a321c5dcb9c4457c0a13bb5d6a56a5793efaef429004edaa1db33019b59', exe:'rustc.exe' },
   'win32/x64': { platform: undefined, host: 'x86_64-pc-windows-gnu', pin: 'd2845ad914acf5add202100c0a7ddf19ab1c3e52521e12841bafff13888e49bb', exe: 'rustc.exe' },
+  'linux/arm64': { platform:'linux-arm64', host:'aarch64-unknown-linux-gnu', pin:'a9c168dbea81a84671c6b7a5c1795cb0eb699020110d107ddfca427bd797e697', exe:'rustc' },
   'linux/x64': { platform: 'linux-x64', host: 'x86_64-unknown-linux-gnu', pin: '5be191e8c70a5007074254cb74d78dbfdd25cd5a61c27de7b8e5410122ec24f4', exe: 'rustc' },
+  'darwin/x64': { platform:'macos-x64', host:'x86_64-apple-darwin', pin:'b9610730ddeef52765723847866fd1e3540b2bf7d5ab0c324aa143a5edf25ba0', exe:'rustc' },
   'darwin/arm64': { platform: 'macos-arm64', host: 'aarch64-apple-darwin', pin: 'f7c7e11eb2e07f006e532a8aaac77b32f4527d305ac386c0c633ca6133d35ca9', exe: 'rustc' },
 };
 export function rustToolchain(directory) {
@@ -106,7 +114,7 @@ export function tinyGoToolchain(directory) {
       !assets.every(pin=>report.assets.filter(a=>a.archive===pin.archive && a.sha256===pin.sha256 && Number.isInteger(a.entries) && a.entries>0).length===1)) {
     throw new Error('Expected a successful pinned TinyGo installer receipt');
   }
-  const platform = process.platform==='win32' ? undefined : process.platform==='linux' ? 'linux-x64' : 'macos-arm64';
+  const platform = process.platform==='win32' ? undefined : process.platform==='linux' ? 'linux-'+process.arch : 'macos-'+process.arch;
   return {root,compiler,go,goRoot,tinyRoot,wasmopt,platform,version:pins.tinygo,goVersion:pins.go,binaryenVersion:pins.binaryen};
 }
 export function withTinyGo(selected,directory) {

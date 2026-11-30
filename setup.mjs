@@ -10,8 +10,11 @@ import { setupUser } from './windows-user.mjs';
 const root = dirname(fileURLToPath(import.meta.url));
 const sandbox = join(root, '.sandbox');
 const hosts = {
+  'win32/arm64': ['powershell.exe', ['-NoProfile','-File'], 'install.ps1', 'install-rust.ps1', 'c-hello-', '-Plan', '-Install'],
   'win32/x64': ['powershell.exe', ['-NoProfile','-File'], 'install.ps1', 'install-rust.ps1', 'c-hello-', '-Plan', '-Install'],
+  'linux/arm64': ['python3', ['-B'], 'install-linux.py', 'install-rust-posix.py', 'linux-c-hello-', '--plan', '--install'],
   'linux/x64': ['python3', ['-B'], 'install-linux.py', 'install-rust-posix.py', 'linux-c-hello-', '--plan', '--install'],
+  'darwin/x64': ['python3', ['-B'], 'install-macos.py', 'install-rust-posix.py', 'macos-c-hello-', '--plan', '--install'],
   'darwin/arm64': ['python3', ['-B'], 'install-macos.py', 'install-rust-posix.py', 'macos-c-hello-', '--plan', '--install'],
 };
 function invoke(executable, args) {
@@ -34,13 +37,19 @@ function main(args) {
   const host=hosts[process.platform+'/'+process.arch];
   if (!host) throw new Error('Unsupported setup host');
   const [command,base,cInstaller,rustInstaller,cPrefix,plan,install]=host;
+  const coreOnly=process.platform==='win32' && process.arch==='arm64';
+  if (coreOnly && args[0]==='--install') {
+    console.log('Windows ARM64: native TinyGo unavailable; use --install-core for C/C++/Rust.');
+    throw new Error('Four-language installation is not supported on Windows ARM64');
+  }
+  if (coreOnly && args[0]==='--select' && args.length===4) throw new Error('Native TinyGo is unavailable on Windows ARM64');
   const python=process.platform==='win32'?'py':'python3';
   const pythonArgs=process.platform==='win32'?['-3','-B']:['-B'];
   if (args.length === 0 || (args.length===1 && ['--plan','--plan-core'].includes(args[0]))) {
     invoke(command,[...base,join(root,cInstaller),plan]);
     invoke(command,[...base,join(root,rustInstaller),plan]);
-    if (args[0]!=='--plan-core') invoke(process.execPath,[join(root,'tinygo-plan.mjs'),'--plan']);
-    console.log('PLAN ONLY: no changes. Use --install for C/C++/Rust/TinyGo, or --install-core for C/C++/Rust.');
+    if (!coreOnly && args[0]!=='--plan-core') invoke(process.execPath,[join(root,'tinygo-plan.mjs'),'--plan']);
+    console.log(coreOnly?'PLAN ONLY: no changes. Windows ARM64: use --install-core for C/C++/Rust; native TinyGo unavailable.':'PLAN ONLY: no changes. Use --install for C/C++/Rust/TinyGo, or --install-core for C/C++/Rust.');
     return;
   }
   if (process.platform !== 'win32' && process.getuid() === 0) throw new Error('Run as a standard user, not root');

@@ -46,10 +46,20 @@ class InstallerTests(unittest.TestCase):
             return installer.extract_verified(source, digest, self.run / 'tools', 'sdk')
 
     def test_exact_official_pins(self):
-        assets = installer.pins()
+        assets = installer.pins('macos-arm64')
         self.assertEqual([a['sha256'] for a in assets], [
             '9c59398106b417f8f14913380fdf0097a8cc0ff4af9eb3ce0065a859e88d49e9',
             '960e5216c7ebd7e9b45e6561d15821b8b801b7d54aee28c7b91921aeb30c65c8'])
+
+    def test_intel_pins_and_cross_arch_rejection(self):
+        assets = installer.pins('macos-x64')
+        self.assertEqual([a['sha256'] for a in assets], [
+            '87d27fa8adc68dee59bfbf2e22a6d34ef717c34d6bf1d8af2a56fc929d9ce0eb',
+            'ea1818fa8cbb51524847ab2ad22197e0051594fdc96cbd0cc2afb65832e11925'])
+        with patch.object(installer.sys, 'platform', 'darwin'), patch.object(installer.platform, 'machine', return_value='x86_64'), patch.object(installer, 'translated', return_value=False):
+            self.assertEqual(installer.pins(), assets)
+            with self.assertRaisesRegex(ValueError, 'native host pins'):
+                installer.install(installer.pins('macos-arm64'))
 
     def test_gzip_and_xz_payloads_and_safe_modes(self):
         for mode in ['w:gz', 'w:xz']:
@@ -191,10 +201,10 @@ class InstallerTests(unittest.TestCase):
         self.assertNotEqual(invoke('--archive-directory', str(self.run)).returncode, 0)
         self.assertNotEqual(invoke('--install', '--archive-directory', '').returncode, 0)
         with patch.object(installer.sys, 'platform', 'linux'):
-            with self.assertRaisesRegex(ValueError, 'macOS Apple Silicon arm64'):
+            with self.assertRaisesRegex(ValueError, 'native macOS ARM64 or x64'):
                 installer.install(installer.pins())
-        with patch.object(installer.platform, 'machine', return_value='x86_64'):
-            with self.assertRaisesRegex(ValueError, 'macOS Apple Silicon arm64'):
+        with patch.object(installer.platform, 'machine', return_value='ppc64'):
+            with self.assertRaisesRegex(ValueError, 'native macOS ARM64 or x64'):
                 installer.install(installer.pins())
 
     def test_install_orchestration_with_fixture_archives_and_mocked_tools(self):
@@ -202,7 +212,7 @@ class InstallerTests(unittest.TestCase):
         checkout.mkdir()
         (checkout / 'hello.c').write_text('fixture source', encoding='utf-8')
         (checkout / 'hello_cpp.cpp').write_text('fixture C++ source', encoding='utf-8')
-        assets = installer.pins()
+        assets = installer.pins('macos-arm64')
         for asset in assets:
             self.run = Path(tempfile.mkdtemp(prefix='macos-install-archive-', dir=BASE))
             top = asset['directory']
@@ -224,7 +234,7 @@ class InstallerTests(unittest.TestCase):
             return installer.CPP_HELLO if str(args[-1]).endswith('hello_cpp.wasm') else installer.HELLO
         with patch.object(installer, 'ROOT', checkout), patch.object(installer, 'sandbox_parent', return_value=checkout), \
              patch.object(installer.sys, 'platform', 'darwin'), patch.object(installer.platform, 'machine', return_value='arm64'), \
-             patch.object(installer, 'run_checked', side_effect=mock_tool):
+             patch.object(installer, 'translated', return_value=False), patch.object(installer, 'pins', return_value=assets), patch.object(installer, 'run_checked', side_effect=mock_tool):
             run = installer.install(assets, checkout)
             receipt = (run / 'result.json').read_bytes()
             self.assertEqual(json.loads(receipt)['status'], 'PASS')

@@ -3,14 +3,14 @@
 Use [the unified setup](README.md#quick-start) for C/C++/Rust. For separate
 installation, run the relevant pair from a trusted user-owned checkout:
 
-Windows x64 (PowerShell):
+Native Windows x64 or ARM64 (PowerShell):
 
 ```powershell
 powershell.exe -NoProfile -File .\install-rust.ps1 -Plan
 powershell.exe -NoProfile -File .\install-rust.ps1 -Install
 ```
 
-Linux x64 or native macOS arm64:
+Linux x64/ARM64 or native macOS x64/ARM64:
 
 ```sh
 python3 -B install-rust-posix.py --plan
@@ -18,6 +18,7 @@ python3 -B install-rust-posix.py --install
 ```
 
 Rustup 1.29.2 and Rust 1.99.1 are fixed, with target wasm32-wasip1.
+Windows ARM64 uses the MSVC host distribution; x64 retains the GNU host.
 The bootstrap and release manifest SHA256 are checked against recorded
 official hashes. Rustup verifies its components; the manifest precheck
 does not independently pin all subsequent Rustup requests. No signatures

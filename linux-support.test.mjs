@@ -53,7 +53,7 @@ test('Linux selected mode supports C/C++ and excludes other compilers', () => {
 });
 
 test('Linux receipt cannot select Linux binaries on another host', { skip: linux }, () => {
-  assert.throws(() => sandboxToolchain(fixture()), /Linux x64 host/);
+  assert.throws(() => sandboxToolchain(fixture()), /Linux x64 install requires a matching Linux host/);
 });
 
 test('Linux CLI wiring with fixtures: empty PATH, doctor, unique builds, no fallback', { skip: !linux }, () => {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Experimental isolated Rust installer for Linux x64 and macOS arm64."""
+"""Experimental isolated Rust installer for Linux and macOS x64/arm64."""
 import argparse
 import hashlib
 import json
@@ -18,6 +18,8 @@ TARGET = "wasm32-wasip1"
 BASE = "https://static.rust-lang.org"
 MANIFEST = "fb152be80975c194aa5fc684b2aec3a6e14e2b855efe2faa4e5f8ae6e590f463"
 HOSTS = {
+    ("Darwin", "x86_64"): ("x86_64-apple-darwin", "b9610730ddeef52765723847866fd1e3540b2bf7d5ab0c324aa143a5edf25ba0"),
+    ("Linux", "aarch64"): ("aarch64-unknown-linux-gnu", "a9c168dbea81a84671c6b7a5c1795cb0eb699020110d107ddfca427bd797e697"),
     ("Linux", "x86_64"): ("x86_64-unknown-linux-gnu", "5be191e8c70a5007074254cb74d78dbfdd25cd5a61c27de7b8e5410122ec24f4"),
     ("Darwin", "arm64"): ("aarch64-apple-darwin", "f7c7e11eb2e07f006e532a8aaac77b32f4527d305ac386c0c633ca6133d35ca9"),
 }

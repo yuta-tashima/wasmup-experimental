@@ -46,10 +46,20 @@ class InstallerTests(unittest.TestCase):
             return installer.extract_verified(source, digest, self.run / 'tools', 'sdk')
 
     def test_exact_official_pins(self):
-        assets = installer.pins()
+        assets = installer.pins('linux-x64')
         self.assertEqual([a['sha256'] for a in assets], [
             'b761e3a0721dbae9c09a0059e5fdb2bf917d1b4a8a7b430fb3b5aafb0984b2c4',
             '685466455dd42a14774a86c36c8f2e45cbb9bd6d92a850139315df60a75498a5'])
+
+    def test_arm64_pins_and_cross_arch_rejection(self):
+        assets = installer.pins('linux-arm64')
+        self.assertEqual([a['sha256'] for a in assets], [
+            'f7e243dff54d60bcc576e94d6166b69f410f2500ae4a9ceef34315be10e77971',
+            'd737e077416d78fbfb0a008229ec27d6a0fd5a4924874b8c38b293c850cf4094'])
+        with patch.object(installer.sys, 'platform', 'linux'), patch.object(installer.platform, 'machine', return_value='aarch64'):
+            self.assertEqual(installer.pins(), assets)
+            with self.assertRaisesRegex(ValueError, 'native host pins'):
+                installer.install(installer.pins('linux-x64'))
 
     def test_gzip_and_xz_payloads_and_safe_modes(self):
         for mode in ['w:gz', 'w:xz']:
@@ -189,10 +199,10 @@ class InstallerTests(unittest.TestCase):
         self.assertNotEqual(invoke('--archive-directory', str(self.run)).returncode, 0)
         self.assertNotEqual(invoke('--install', '--archive-directory', '').returncode, 0)
         with patch.object(installer.sys, 'platform', 'darwin'):
-            with self.assertRaisesRegex(ValueError, 'Linux x64'):
+            with self.assertRaisesRegex(ValueError, 'Linux x64 or ARM64'):
                 installer.install(installer.pins())
-        with patch.object(installer.platform, 'machine', return_value='aarch64'):
-            with self.assertRaisesRegex(ValueError, 'Linux x64'):
+        with patch.object(installer.platform, 'machine', return_value='riscv64'):
+            with self.assertRaisesRegex(ValueError, 'Linux x64 or ARM64'):
                 installer.install(installer.pins())
 
     def test_install_orchestration_with_fixture_archives_and_mocked_tools(self):
@@ -200,7 +210,7 @@ class InstallerTests(unittest.TestCase):
         checkout.mkdir()
         (checkout / 'hello.c').write_text('fixture source', encoding='utf-8')
         (checkout / 'hello_cpp.cpp').write_text('fixture C++ source', encoding='utf-8')
-        assets = installer.pins()
+        assets = installer.pins('linux-x64')
         for asset in assets:
             self.run = Path(tempfile.mkdtemp(prefix='linux-install-archive-', dir=BASE))
             top = asset['directory']
@@ -222,7 +232,7 @@ class InstallerTests(unittest.TestCase):
             return installer.CPP_HELLO if str(args[-1]).endswith('hello_cpp.wasm') else installer.HELLO
         with patch.object(installer, 'ROOT', checkout), patch.object(installer, 'sandbox_parent', return_value=checkout), \
              patch.object(installer.sys, 'platform', 'linux'), patch.object(installer.platform, 'machine', return_value='x86_64'), \
-             patch.object(installer, 'run_checked', side_effect=mock_tool):
+             patch.object(installer, 'pins', return_value=assets), patch.object(installer, 'run_checked', side_effect=mock_tool):
             run = installer.install(assets, checkout)
             receipt = (run / 'result.json').read_bytes()
             self.assertEqual(json.loads(receipt)['status'], 'PASS')

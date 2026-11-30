@@ -1,4 +1,4 @@
-name: Four-language setup (manual)
+name: Native setup qualification (manual)
 on:
   workflow_dispatch:
 permissions:
@@ -33,6 +33,38 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or $env:PATH -cne $before) { throw 'Activation failed or changed PATH' }
           node --test cli.test.mjs tinygo-plan.test.mjs tinygo-selection.test.mjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+  windows-arm64-core:
+    runs-on: windows-11-arm
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8
+        with:
+          persist-credentials: false
+      - name: Native ARM64 core install and activation
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          if ((node -p process.arch) -ne 'arm64' -or $env:PROCESSOR_ARCHITECTURE -ne 'ARM64') { throw 'Native ARM64 Node and PowerShell required' }
+          if (Test-Path .sandbox) { throw 'Expected fresh checkout' }
+          node setup.mjs --plan
+          if ($LASTEXITCODE -ne 0 -or (Test-Path .sandbox)) { throw 'Plan failed or wrote files' }
+          node setup.mjs --install
+          if ($LASTEXITCODE -eq 0 -or (Test-Path .sandbox)) { throw 'Unsupported full installation must fail before writes' }
+          node setup.mjs --install-core
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $s=@(Get-ChildItem .sandbox -Directory -Filter 'setup-*')
+          if ($s.Count -ne 1) { throw 'Expected one saved selection' }
+          $before=$env:PATH
+          . (Join-Path $s[0].FullName 'activate.ps1')
+          wasmup doctor
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          wasmup run hello.rs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          wasmup run hello_go.go
+          if ($LASTEXITCODE -ne 2) { throw 'Unsupported Go must be rejected' }
+          if ($env:PATH -cne $before) { throw 'PATH changed' }
+          node --test architecture-plan.test.mjs windows-arm64.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
   posix:
     strategy:
       fail-fast: false
@@ -41,6 +73,12 @@ jobs:
           - runner: ubuntu-24.04
             arch: x64
             prefix: linux-c-hello
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+            prefix: linux-c-hello
+          - runner: macos-15-intel
+            arch: x64
+            prefix: macos-c-hello
           - runner: macos-15
             arch: arm64
             prefix: macos-c-hello
@@ -73,4 +111,5 @@ jobs:
           . "${s[0]}"
           wasmup run hello_go.go
           test "$PATH" = "$before"
-          node --test cli.test.mjs tinygo-plan.test.mjs
+          python -B test_install_rust_posix.py
+          node --test cli.test.mjs tinygo-plan.test.mjs setup.test.mjs architecture-plan.test.mjs

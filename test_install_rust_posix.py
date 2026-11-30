@@ -42,7 +42,7 @@ class InstallerTests(unittest.TestCase):
     def test_unsupported_host_rejected(self):
         with patch.object(sys, "argv", ["installer", "--plan"]), \
                 patch.object(setup.platform, "system", return_value="Darwin"), \
-                patch.object(setup.platform, "machine", return_value="x86_64"):
+                patch.object(setup.platform, "machine", return_value="ppc64"):
             with self.assertRaises(KeyError):
                 setup.main()
 

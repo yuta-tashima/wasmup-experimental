@@ -5,7 +5,7 @@ import { readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root=dirname(fileURLToPath(import.meta.url));
-const supported=['win32/x64','linux/x64','darwin/arm64'].includes(process.platform+'/'+process.arch);
+const supported=['win32/x64','linux/x64','linux/arm64','darwin/arm64','darwin/x64'].includes(process.platform+'/'+process.arch);
 function invoke(...args) {
   const r=spawnSync(process.execPath,[join(root,'setup.mjs'),...args],{cwd:root,encoding:'utf8',timeout:60000});
   assert.ifError(r.error);

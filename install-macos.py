@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Private macOS Apple Silicon arm64 C/C++ trial; explicit install, fresh retained runs, no PATH edits."""
+"""macOS ARM64/x64 C/C++ trial; explicit install, fresh retained runs, no PATH edits."""
 import argparse
 import hashlib
 import http.client
@@ -34,13 +34,30 @@ class HTTPSRedirects(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def pins():
-    record = json.loads(MANIFEST.read_text(encoding='utf-8'))
-    specs = [('wasi-sdk', '34', 'wasi-sdk-34.0-arm64-macos', '.tar.gz',
+def native_macos_platform():
+    return 'macos-x64' if sys.platform == 'darwin' and platform.machine().lower() == 'x86_64' else 'macos-arm64'
+
+
+def translated():
+    if sys.platform != 'darwin':
+        return False
+    result = subprocess.run(['/usr/sbin/sysctl', '-in', 'sysctl.proc_translated'], capture_output=True, text=True, timeout=10)
+    return result.stdout.strip() == '1'
+
+
+def pins(host=None):
+    host = host or native_macos_platform()
+    if host not in ('macos-arm64', 'macos-x64'):
+        raise ValueError('Unsupported macOS pin platform')
+    manifest = MANIFEST if host == 'macos-arm64' else ROOT / 'scripts' / 'official-pins-macos-x64.json'
+    record = json.loads(manifest.read_text(encoding='utf-8'))
+    sdk_arch = 'x86_64' if host == 'macos-x64' else 'arm64'
+    runtime_arch = 'x86_64' if host == 'macos-x64' else 'aarch64'
+    specs = [('wasi-sdk', '34', f'wasi-sdk-34.0-{sdk_arch}-macos', '.tar.gz',
               'WebAssembly/wasi-sdk', 'wasi-sdk-34'),
-             ('wasmtime', '50.0.1', 'wasmtime-v50.0.1-aarch64-macos', '.tar.xz',
+             ('wasmtime', '50.0.1', f'wasmtime-v50.0.1-{runtime_arch}-macos', '.tar.xz',
               'bytecodealliance/wasmtime', 'v50.0.1')]
-    if record['schemaVersion'] != 1 or record['platform'] != 'macos-arm64' or len(record['assets']) != 2:
+    if record['schemaVersion'] != 1 or record['platform'] != host or len(record['assets']) != 2:
         raise ValueError('Invalid macOS pin manifest')
     for asset, (name, version, directory, suffix, repo, tag) in zip(record['assets'], specs):
         expected = dict(name=name, version=version, directory=directory, archive=directory + suffix,
@@ -208,11 +225,13 @@ def run_checked(args):
 
 
 def install(assets, archive_directory=None):
-    if sys.platform != 'darwin' or platform.machine().lower() != 'arm64':
-        raise ValueError('Installation requires native macOS Apple Silicon arm64; Intel and Rosetta are unsupported')
+    if sys.platform != 'darwin' or platform.machine().lower() not in ('arm64', 'x86_64') or translated():
+        raise ValueError('Installation requires native macOS ARM64 or x64; Rosetta is unsupported')
+    if assets != pins():
+        raise ValueError('Install assets must match native host pins')
     run = Path(tempfile.mkdtemp(prefix='macos-c-hello-', dir=sandbox_parent(ROOT)))
     print('Retained run: ' + str(run), flush=True)
-    report = dict(status='FAIL', platform='macos-arm64', run=str(run), assets=[], output=[])
+    report = dict(status='FAIL', platform=native_macos_platform(), run=str(run), assets=[], output=[])
     try:
         (run / 'downloads').mkdir()
         (run / 'tools').mkdir()
@@ -270,7 +289,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--plan', action='store_true', help='read-only pinned asset plan; works on any host')
-    modes.add_argument('--install', action='store_true', help='install and execute pinned macOS arm64 tools')
+    modes.add_argument('--install', action='store_true', help='install and execute pinned native macOS tools')
     parser.add_argument('--archive-directory', help='reuse both exact archives instead of downloading')
     args = parser.parse_args()
     if args.archive_directory is not None and (not args.install or not args.archive_directory.strip()):
@@ -278,7 +297,7 @@ def main():
     if not args.install and not args.plan:
         parser.print_help()
     elif args.plan:
-        print(json.dumps(dict(platform='macos-arm64', assets=pins(), destination='.sandbox/macos-c-hello-<unique>', readOnly=True), indent=2))
+        print(json.dumps(dict(platform=native_macos_platform(), assets=pins(), destination='.sandbox/macos-c-hello-<unique>', readOnly=True), indent=2))
     else:
         install(pins(), args.archive_directory)
 

@@ -4,7 +4,10 @@ See the unified quick start in README.md. This release supports single-file Go
 programs compiled with TinyGo to WASI Preview 1. Versions: TinyGo 0.44.0,
 Go 1.27.4, Binaryen 133, Wasmtime 50.0.1.
 
-Separate installation on Windows: py -3 -B install-tinygo.py --install.
+Supported hosts are Windows x64, Linux x64/ARM64 and macOS x64/ARM64.
+Windows ARM64 is core-only: no native TinyGo archive is available.
+
+Separate installation on Windows x64: py -3 -B install-tinygo.py --install.
 On Linux/macOS: python3 -B install-tinygo.py --install.
 Replace --install with --plan for a read-only plan.
 Use Node.js and Python 3.12+ on a native supported host, without elevation.

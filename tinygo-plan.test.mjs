@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { tinyGoPlan } from './tinygo-plan.mjs';
 
 const pins = JSON.parse(readFileSync(new URL('./scripts/official-pins-tinygo.json',import.meta.url),'utf8'));
-for (const host of ['win32/x64','linux/x64','darwin/arm64']) {
+for (const host of ['win32/x64','linux/x64','linux/arm64','darwin/arm64','darwin/x64']) {
   test('TinyGo plan: '+host, () => {
     const plan = tinyGoPlan(host);
     assert.equal(plan.readOnly,true);

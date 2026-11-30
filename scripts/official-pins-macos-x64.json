@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "platform": "macos-x64",
+  "checkedOn": "2026-11-30",
+  "provenance": "SHA256 digests published by GitHub on upstream release asset pages over HTTPS. No signature or attestation verification performed.",
+  "assets": [
+    {
+      "name": "wasi-sdk",
+      "version": "34",
+      "directory": "wasi-sdk-34.0-x86_64-macos",
+      "archive": "wasi-sdk-34.0-x86_64-macos.tar.gz",
+      "url": "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-34/wasi-sdk-34.0-x86_64-macos.tar.gz",
+      "sha256": "87d27fa8adc68dee59bfbf2e22a6d34ef717c34d6bf1d8af2a56fc929d9ce0eb",
+      "source": "https://github.com/WebAssembly/wasi-sdk/releases/expanded_assets/wasi-sdk-34"
+    },
+    {
+      "name": "wasmtime",
+      "version": "50.0.1",
+      "directory": "wasmtime-v50.0.1-x86_64-macos",
+      "archive": "wasmtime-v50.0.1-x86_64-macos.tar.xz",
+      "url": "https://github.com/bytecodealliance/wasmtime/releases/download/v50.0.1/wasmtime-v50.0.1-x86_64-macos.tar.xz",
+      "sha256": "ea1818fa8cbb51524847ab2ad22197e0051594fdc96cbd0cc2afb65832e11925",
+      "source": "https://github.com/bytecodealliance/wasmtime/releases/expanded_assets/v50.0.1"
+    }
+  ]
+}

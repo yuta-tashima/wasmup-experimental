@@ -16,7 +16,7 @@ function executable(name, selected) {
   if (selected) {
     if (name === 'rustc') return selected.rust?.compiler ?? null;
     if (name === 'tinygo') return selected.tinygo?.compiler ?? null;
-    const suffix = ['linux-x64', 'macos-arm64'].includes(selected.platform) ? '' : '.exe';
+    const suffix = ['linux-x64', 'linux-arm64', 'macos-arm64', 'macos-x64'].includes(selected.platform) ? '' : '.exe';
     return name === 'clang' || name === 'clang++' ? join(selected.sdkRoot, 'bin', name + suffix) :
       name === 'wasmtime' ? join(selected.runtimeRoot, 'wasmtime' + suffix) : null;
   }
@@ -58,7 +58,7 @@ function toolEnv(name) {
   return { ...process.env, CARGO_HOME: cargoHome, RUSTUP_HOME: rustupHome };
 }
 export function detect(file, selected) {
-  if (['linux-x64', 'macos-arm64'].includes(selected?.platform) && !['.c', '.cpp', ...(selected.rust ? ['.rs'] : []), ...(selected.tinygo ? ['.go'] : [])].includes(extname(file).toLowerCase())) return null;
+  if (['linux-x64', 'linux-arm64', 'macos-arm64', 'macos-x64','windows-arm64'].includes(selected?.platform) && !['.c', '.cpp', ...(selected.rust ? ['.rs'] : []), ...(selected.tinygo ? ['.go'] : [])].includes(extname(file).toLowerCase())) return null;
   return detectAdapter(file, { sdkRoot: selected?.sdkRoot ?? sdk });
 }
 export function commandAvailable(name, selected) {
@@ -129,7 +129,7 @@ function execute(args, selected) {
   const [action, input] = args;
   if (action === 'doctor') {
     let missing = false;
-    for (const name of ['linux-x64', 'macos-arm64'].includes(selected?.platform) ? ['clang', 'clang++', ...(selected.rust ? ['rustc'] : []), ...(selected.tinygo ? ['tinygo'] : []), 'wasmtime'] : ['clang', 'clang++', 'rustc', 'tinygo', 'wasmtime']) {
+    for (const name of ['linux-x64', 'linux-arm64', 'macos-arm64', 'macos-x64','windows-arm64'].includes(selected?.platform) ? ['clang', 'clang++', ...(selected.rust ? ['rustc'] : []), ...(selected.tinygo ? ['tinygo'] : []), 'wasmtime'] : ['clang', 'clang++', 'rustc', 'tinygo', 'wasmtime']) {
       const available = commandAvailable(name, selected);
       missing ||= !available;
       console.log(name + ': ' + (available ? 'available (' + executable(name, selected) + ')' : 'missing'));
@@ -140,7 +140,7 @@ function execute(args, selected) {
       if (selected?.rust && (!ready || !['clang', 'clang++', 'rustc', 'wasmtime'].every(name => commandAvailable(name, selected)))) return 3;
     }
     if (selected?.tinygo && !['clang','clang++','tinygo','wasmtime'].every(name=>commandAvailable(name,selected))) return 3;
-    return ['linux-x64', 'macos-arm64'].includes(selected?.platform) && missing ? 3 : 0;
+    return ['linux-x64', 'linux-arm64', 'macos-arm64', 'macos-x64','windows-arm64'].includes(selected?.platform) && missing ? 3 : 0;
   }
   if (!['build', 'run'].includes(action) || !input) {
     console.error('Usage: wasmup [--toolchain-root <install-run-directory> | --selection-file <selection.json>] [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] doctor | build <file.c|file.cpp|file.rs|file.go> | run <source-file|file.wasm>\nOpt-in setup: node cli.mjs setup-user <successful-run> [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--user-directory <fresh-absolute-directory>]');

@@ -1,4 +1,4 @@
-# WASMUP v0.3.0 — Experimental
+# WASMUP v0.4.0 — Experimental
 
 Compile single-file C, C++, Rust and Go (via TinyGo) to WebAssembly/WASI Preview 1 and run
 the result with Wasmtime. This source-only snapshot is MIT licensed.
@@ -14,6 +14,9 @@ node setup.mjs --plan
 node setup.mjs --install
 ```
 
+On native Windows ARM64, use `node setup.mjs --install-core` instead.
+TinyGo has no native ARM64 Windows release; Go is not supported there.
+
 Plan does not install anything. Install downloads the pinned WASI SDK 34,
 Wasmtime 50.0.1, Rustup 1.29.2 and Rust 1.99.1 with wasm32-wasip1, TinyGo 0.44.0, Go 1.27.4 and Binaryen 133.
 It verifies the recorded hashes and runs C/C++/Rust/Go examples before creating
@@ -25,7 +28,7 @@ wasmup doctor
 wasmup run hello.c
 wasmup run hello_cpp.cpp
 wasmup run hello.rs
-wasmup run hello_go.go
+wasmup run hello_go.go  # except Windows ARM64
 ```
 
 Use `wasmup build hello.rs` to compile only, and `wasmup run <actual-module-path>`
@@ -35,19 +38,24 @@ replaced. Keep the checkout and the retained runs in place.
 
 ## Supported experimental hosts
 
-| Host | Prerequisites |
-| --- | --- |
-| Windows x64 | Native Node.js, PowerShell 5.1+, inbox curl.exe and tar.exe, Python 3.12+ with py launcher |
-| Linux x64 | Native Node.js, GNU/Linux, Python 3.12+ with TLS/gzip/lzma |
-| macOS arm64 | Native arm64 Node.js and Python 3.12+ with TLS/gzip/lzma, not Rosetta |
+| Native host | Languages | Prerequisites |
+| --- | --- | --- |
+| Windows x64 | C/C++/Rust/Go | Node.js, PowerShell 5.1+, inbox curl.exe and tar.exe, Python 3.12+ with py launcher |
+| Windows ARM64 | C/C++/Rust | Native ARM64 Node.js and PowerShell, inbox curl.exe and tar.exe |
+| Linux x64 | C/C++/Rust/Go | Node.js, GNU/Linux, Python 3.12+ with TLS/gzip/lzma |
+| Linux ARM64 | C/C++/Rust/Go | Native ARM64 Node.js, GNU/Linux, Python 3.12+ with TLS/gzip/lzma |
+| macOS x64 | C/C++/Rust/Go | Native Intel Node.js and Python 3.12+ with TLS/gzip/lzma |
+| macOS ARM64 | C/C++/Rust/Go | Native ARM64 Node.js and Python 3.12+ with TLS/gzip/lzma |
 
 Use a working CA store. On POSIX, all checkout ancestors must be ordinary
 directories without group/world write permission; existing .sandbox must
 be user-owned with mode 700. No npm install is required.
 
-The underlying development implementation passed native Windows Server 2022,
-Ubuntu 24.04 x64 and macOS 15 arm64 hosted CI, including unified install,
-activation, all four languages and isolated TinyGo cache. Those checks do not certify consumer PCs or
+The underlying development implementation passed six native hosted CI jobs:
+Windows Server 2022 x64, Windows 11 ARM64 (core only), Ubuntu 24.04 x64/ARM64
+and macOS 15 x64/ARM64. The jobs exercised unified setup, runtime smoke and
+activation for the supported languages; TinyGo cache isolation was tested on
+the five four-language hosts. Those checks do not certify consumer PCs or
 this separately prepared snapshot's own hosted CI. Ubuntu 22.04 was tested
 for the earlier C/C++ flow, not the unified Rust setup.
 
@@ -70,7 +78,7 @@ for the earlier C/C++ flow, not the unified Rust setup.
 - Without selection, development discovery uses local toolchains or PATH
   and may replace same-name output in dist. This is not the recommended setup.
 - Cargo projects, Go modules, external dependencies, multi-file builds,
-  Intel Macs, ARM Linux, ARM Windows, musl and WASI Preview 2/3 are not qualified.
+  other CPU architectures, emulation (including Rosetta), musl and WASI Preview 2/3 are not qualified.
   Native tools and inputs must be trusted; this is not a security sandbox.
 
 ## Tests
