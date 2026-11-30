@@ -25,10 +25,36 @@ into the current PowerShell (Windows) or sh-compatible shell (Linux/macOS):
 
 ```sh
 wasmup doctor
+```
+
+A healthy four-language installation should look like this (Windows x64 example
+from successful CI, with checkout paths and unique run IDs shortened):
+
+```text
+clang: available (<checkout>\.sandbox\c-hello-<id>\tools\wasi-sdk\wasi-sdk-34.0-x86_64-windows\bin\clang.exe)
+clang++: available (<checkout>\.sandbox\c-hello-<id>\tools\wasi-sdk\wasi-sdk-34.0-x86_64-windows\bin\clang++.exe)
+rustc: available (<checkout>\.sandbox\rust-setup-<id>\rustup\toolchains\1.99.1-x86_64-pc-windows-gnu\bin\rustc.exe)
+tinygo: available (<checkout>\.sandbox\tinygo-setup-<id>\tools\tinygo\tinygo\bin\tinygo.exe)
+wasmtime: available (<checkout>\.sandbox\c-hello-<id>\tools\wasmtime\wasmtime-v50.0.1-x86_64-windows\wasmtime.exe)
+rustc target wasm32-wasip1: available
+```
+
+The exact paths and architecture names will vary. Check that the selected
+tools are reported as `available` and Rust's `wasm32-wasip1` target is
+available. For a C Hello World, `clang` and `wasmtime` are the essential
+checks. Windows ARM64 intentionally omits the `tinygo` line and uses
+`aarch64-pc-windows-msvc` for Rust. With an optional core-only setup on
+other hosts, TinyGo is not required (Windows x64 reports it as `missing`;
+Linux/macOS omit the line). If an expected tool is missing, check that you
+sourced the activation command from a successful setup before proceeding.
+
+Now try compiling and running the examples:
+
+```sh
 wasmup run hello.c
 wasmup run hello_cpp.cpp
 wasmup run hello.rs
-wasmup run hello_go.go  # except Windows ARM64
+wasmup run hello_go.go  # skip for core-only setups, including Windows ARM64
 ```
 
 Use `wasmup build hello.rs` to compile only, and `wasmup run <actual-module-path>`
