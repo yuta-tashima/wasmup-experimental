@@ -1,6 +1,6 @@
-# C, C++, Rust and Go project builds
+# C, C++, Rust, Go and Zig project builds
 
-Pass the path to `wasmup.json` for C/C++, `Cargo.toml` for Rust, or `go.mod` for Go to `build-project` or `run-project`. Optional CMake builds use their own commands. Use the actual retained installer runs in place of the example paths.
+Pass the path to `wasmup.json` for C/C++, `Cargo.toml` for Rust,  `go.mod` for Go, or `build.zig` for Zig to `build-project` or `run-project`. Optional CMake builds use their own commands. Use the actual retained installer runs in place of the example paths.
 
 ## C and C++
 
@@ -92,9 +92,25 @@ The combined selection must contain `toolchainRoot` and `tinygoRoot`, as saved b
 
 WASMUP runs the selected TinyGo executable from the module root with the pinned Go and Binaryen from the TinyGo receipt. Go uses read-only module mode, disables module downloads and version-control tools, turns off Go workspace and user configuration, and keeps toolchain selection local. The build ignores inherited overrides and uses the selected TinyGo run's isolated caches. Temporary files and `main.wasm` go into a fresh directory in the C/C++ selection's workspace. Both install locations used for writes must be outside the source project. Use trusted source and tools.
 
+## Trusted Zig projects (v0.6.0 experimental)
+
+Select an existing C/C++ install and a host-matching Zig 0.17.1 install.
+
+```sh
+node cli.mjs --toolchain-root "<existing-install-run>" --zig-root "<existing-zig-run>" build-project examples/project-zig/build.zig
+node cli.mjs --selection-file "<selection.json>" --zig-root "<existing-zig-run>" run-project examples/project-zig/build.zig
+```
+
+Use an explicit regular `build.zig` with no `build.zig.zon`. The script must
+accept `-Dtarget=wasm32-wasi` and install one executable named `wasmup`
+through Zig's standard install step. WASMUP uses a fresh prefix and passes
+`--system` with an empty package directory to disable Zig's package fetching.
+The script runs native code with your account's permissions and can access the
+network or write files on its own. [Full Zig project contract and tests](ZIG-SETUP.md#build-and-run-a-trusted-zig-project)
+
 ## Build output
 
-Each `build-project` or `run-project` invocation uses a fresh `<existing-install-run>/workspace/project-*/` directory. Clang writes `<name>.wasm`, TinyGo writes `main.wasm`, and Cargo writes `target/wasm32-wasip1/debug/<name>.wasm` under that directory. The CLI validates the WebAssembly before printing `Built: <path>`. `run-project` builds a fresh artifact and executes it with the selected Wasmtime. Previous artifacts are retained, and failed builds may leave their own directory for inspection.
+Each `build-project` or `run-project` invocation uses a fresh `<existing-install-run>/workspace/project-*/` directory. Clang writes `<name>.wasm`, TinyGo writes `main.wasm`, Cargo writes `target/wasm32-wasip1/debug/<name>.wasm`, and Zig installs `install/bin/wasmup.wasm` under that directory. The CLI validates the WebAssembly before printing `Built: <path>`. `run-project` builds a fresh artifact and executes it with the selected Wasmtime. Previous artifacts are retained, and failed builds may leave their own directory for inspection.
 
 The existing `build` and `run` commands continue to accept individual source files or, for `run`, a Wasm module.
 

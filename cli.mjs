@@ -10,6 +10,8 @@ import { buildTinyGoProject, readTinyGoProject } from './tinygo-project.mjs';
 import { buildCmakeProject, readCmakeProject, readCmakeTools } from './cmake-project.mjs';
 import { sandboxToolchain, selectedTinyGoEnv, withRust, withTinyGo } from './sandbox-toolchain.mjs';
 import { setupUser, userSelection } from './windows-user.mjs';
+import { buildZig, checkZigVersion, withZig } from './zig-single-file.mjs';
+import { buildZigProject, readZigProject } from './zig-project.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const sdk = join(root, '.toolchains', 'wasi-sdk', 'wasi-sdk-34.0-x86_64-windows');
@@ -17,6 +19,7 @@ const wasmtime = join(root, '.toolchains', 'wasmtime', 'wasmtime-v50.0.1-x86_64-
 const exe = process.platform === 'win32' ? '.exe' : '';
 
 function executable(name, selected) {
+  if (name === 'zig') return selected?.zig?.compiler ?? null;
   if (selected) {
     if (name === 'rustc') return selected.rust?.compiler ?? null;
     if (name === 'tinygo') return selected.tinygo?.compiler ?? null;
@@ -52,12 +55,18 @@ function toolEnv(name) {
   return { ...process.env, CARGO_HOME: cargoHome, RUSTUP_HOME: rustupHome };
 }
 export function detect(file, selected) {
-  if (['linux-x64', 'linux-arm64', 'macos-arm64', 'macos-x64','windows-arm64'].includes(selected?.platform) && !['.c', '.cpp', ...(selected.rust ? ['.rs'] : []), ...(selected.tinygo ? ['.go'] : [])].includes(extname(file).toLowerCase())) return null;
+  const extension = extname(file).toLowerCase();
+  if (extension === '.zig') return detectAdapter(file, { zigTarget: selected?.zig?.target });
+  if (['linux-x64', 'linux-arm64', 'macos-arm64', 'macos-x64','windows-arm64'].includes(selected?.platform) && !['.c', '.cpp', ...(selected.rust ? ['.rs'] : []), ...(selected.tinygo ? ['.go'] : [])].includes(extension)) return null;
   return detectAdapter(file, { sdkRoot: selected?.sdkRoot ?? sdk });
 }
 export function commandAvailable(name, selected) {
   const command = executable(name, selected);
   if (!command) return false;
+  if (name === 'zig') {
+    try { checkZigVersion(selected.zig); return true; }
+    catch { return false; }
+  }
   const r = spawnSync(command, [name === 'tinygo' ? 'version' : '--version'], { encoding: 'utf8', shell: false, env: selectedToolEnv(name, selected) });
   if (r.error || r.status!==0) return false;
   if (name==='tinygo' && selected?.tinygo) {
@@ -90,9 +99,13 @@ export function main(args) {
     try { return setupUser(args.slice(1), join(root, 'cli.mjs')); }
     catch (error) { console.error('User setup failed: ' + error.message); return 2; }
   }
-  let selected, rustRoot, tinygoRoot;
+  let selected, rustRoot, tinygoRoot, zigRoot;
   const positional = [];
   for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--zig-root') {
+      if (zigRoot || !args[i + 1] || args[i + 1].startsWith('--')) { console.error('--zig-root requires one directory'); return 2; }
+      zigRoot = args[++i]; continue;
+    }
     if (args[i] === '--tinygo-root') {
       if (tinygoRoot || !args[i+1] || args[i+1].startsWith('--')) { console.error('--tinygo-root requires one directory'); return 2; }
       tinygoRoot=args[++i]; continue;
@@ -117,6 +130,13 @@ export function main(args) {
     try { selected=withTinyGo(selected,tinygoRoot); }
     catch(error) { console.error('Invalid --tinygo-root: '+error.message); return 2; }
   }
+  if (zigRoot) {
+    try {
+      selected = withZig(selected, zigRoot);
+      if (positional[0] !== 'doctor') checkZigVersion(selected.zig);
+    }
+    catch (error) { console.error('Invalid --zig-root: ' + error.message); return 2; }
+  }
   return execute(positional, selected);
 }
 function execute(args, selected) {
@@ -134,7 +154,7 @@ function execute(args, selected) {
   }
   if (action === 'build-project' || action === 'run-project') {
     if (args.length !== 2 || !input) {
-      console.error('Usage: wasmup (--toolchain-root <install-run-directory> | --selection-file <selection.json>) [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] ' + action + ' <wasmup.json|Cargo.toml|go.mod>');
+      console.error('Usage: wasmup (--toolchain-root <install-run-directory> | --selection-file <selection.json>) [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--zig-root <zig-run>] ' + action + ' <wasmup.json|Cargo.toml|go.mod|build.zig>');
       return 2;
     }
     if (!selected) {
@@ -145,8 +165,12 @@ function execute(args, selected) {
   }
   if (action === 'doctor') {
     let missing = false;
-    for (const name of ['linux-x64', 'linux-arm64', 'macos-arm64', 'macos-x64','windows-arm64'].includes(selected?.platform) ? ['clang', 'clang++', ...(selected.rust ? ['rustc'] : []), ...(selected.tinygo ? ['tinygo'] : []), 'wasmtime'] : ['clang', 'clang++', 'rustc', 'tinygo', 'wasmtime']) {
+    const tools = ['linux-x64', 'linux-arm64', 'macos-arm64', 'macos-x64','windows-arm64'].includes(selected?.platform) ? ['clang', 'clang++', ...(selected.rust ? ['rustc'] : []), ...(selected.tinygo ? ['tinygo'] : []), 'wasmtime'] : ['clang', 'clang++', 'rustc', 'tinygo', 'wasmtime'];
+    if (selected?.zig) tools.push('zig');
+    const availability = new Map();
+    for (const name of tools) {
       const available = commandAvailable(name, selected);
+      availability.set(name, available);
       missing ||= !available;
       console.log(name + ': ' + (available ? 'available (' + executable(name, selected) + ')' : 'missing'));
     }
@@ -156,14 +180,19 @@ function execute(args, selected) {
       if (selected?.rust && (!ready || !['clang', 'clang++', 'rustc', 'wasmtime'].every(name => commandAvailable(name, selected)))) return 3;
     }
     if (selected?.tinygo && !['clang','clang++','tinygo','wasmtime'].every(name=>commandAvailable(name,selected))) return 3;
+    if (selected?.zig && !['clang', 'clang++', 'zig', 'wasmtime'].every(name => availability.get(name))) return 3;
     return ['linux-x64', 'linux-arm64', 'macos-arm64', 'macos-x64','windows-arm64'].includes(selected?.platform) && missing ? 3 : 0;
   }
   if (!['build', 'run'].includes(action) || !input) {
-    console.error('Usage: wasmup [--toolchain-root <install-run-directory> | --selection-file <selection.json>] [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] doctor | build <file.c|file.cpp|file.rs|file.go> | run <source-file|file.wasm>\nWith a selected toolchain: build-project <wasmup.json|Cargo.toml|go.mod> | run-project <wasmup.json|Cargo.toml|go.mod>\nWith a selected toolchain and WASMUP_CMAKE/WASMUP_NINJA: build-cmake <CMakeLists.txt> <target> | run-cmake <CMakeLists.txt> <target>\nOpt-in setup: node cli.mjs setup-user <successful-run> [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--user-directory <fresh-absolute-directory>]');
+    console.error('Usage: wasmup [--toolchain-root <install-run-directory> | --selection-file <selection.json>] [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--zig-root <zig-run>] doctor | build <file.c|file.cpp|file.rs|file.go|file.zig> | run <source-file|file.wasm>\nWith a selected toolchain: build-project <wasmup.json|Cargo.toml|go.mod|build.zig> | run-project <wasmup.json|Cargo.toml|go.mod|build.zig>\nWith a selected toolchain and WASMUP_CMAKE/WASMUP_NINJA: build-cmake <CMakeLists.txt> <target> | run-cmake <CMakeLists.txt> <target>\nOpt-in setup: node cli.mjs setup-user <successful-run> [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--user-directory <fresh-absolute-directory>]');
     return 2;
   }
   const file = resolve(input);
   if (!existsSync(file)) { console.error('Input not found: ' + file); return 2; }
+  if (extname(file).toLowerCase() === '.zig') {
+    if (args.length !== 2) { console.error('Usage: wasmup ' + action + ' <file.zig>'); return 2; }
+    return executeZig(action, file, selected);
+  }
   if (action === 'run') {
     let moduleFile = file;
     if (extname(file).toLowerCase() !== '.wasm') {
@@ -194,16 +223,21 @@ function executeCmake(action, input, target, selected) {
     console.error('CMake build failed: ' + error.message);
     return 1;
   }
-  return finishProjectBuild(moduleFile, action === 'run-cmake', selected);
+  return finishSelectedBuild(moduleFile, action === 'run-cmake', selected);
 }
 function executeProject(action, input, selected) {
   const manifest = basename(resolve(input));
-  if (!['wasmup.json', 'Cargo.toml', 'go.mod'].includes(manifest)) {
-    console.error('Invalid project manifest: Expected a file named wasmup.json, Cargo.toml or go.mod');
+  if (!['wasmup.json', 'Cargo.toml', 'go.mod', 'build.zig'].includes(manifest)) {
+    console.error('Invalid project manifest: Expected a file named wasmup.json, Cargo.toml, go.mod or build.zig');
     return 2;
   }
+  const zig = manifest === 'build.zig';
   const rust = manifest === 'Cargo.toml';
   const go = manifest === 'go.mod';
+  if (zig && !selected.zig) {
+    console.error(action + ' with build.zig requires --zig-root');
+    return 2;
+  }
   if (rust && !selected.rust) {
     console.error(action + ' with Cargo.toml requires a Rust toolchain selected with --rust-root or a combined --selection-file');
     return 2;
@@ -218,32 +252,46 @@ function executeProject(action, input, selected) {
   }
   let project;
   try {
-    const read = go ? readTinyGoProject : rust ? readCargoProject : readProjectManifest;
+    const read = zig ? readZigProject : go ? readTinyGoProject : rust ? readCargoProject : readProjectManifest;
     project = read(input);
   } catch (error) {
     console.error('Invalid project manifest: ' + error.message);
     return 2;
   }
-  let moduleFile;
+  let moduleFile, env;
   try {
-    if (go) moduleFile = buildTinyGoProject(project, selected);
+    if (zig) ({ moduleFile, env } = buildZigProject(project, selected));
+    else if (go) moduleFile = buildTinyGoProject(project, selected);
     else if (rust) moduleFile = buildCargoProject(project, selected);
     else moduleFile = buildProject(project, selected, executable(project.language === 'c' ? 'clang' : 'clang++', selected));
   } catch (error) {
     console.error('Project build failed: ' + error.message);
     return 1;
   }
-  return finishProjectBuild(moduleFile, action === 'run-project', selected);
+  return finishSelectedBuild(moduleFile, action === 'run-project', selected, { env, label: zig ? 'Zig' : 'Project' });
 }
-function finishProjectBuild(moduleFile, run, selected) {
+function executeZig(action, file, selected) {
+  if (!selected?.zig) {
+    console.error(action + ' with a Zig source requires --zig-root and an existing C/C++ toolchain selection');
+    return 2;
+  }
+  try {
+    const { moduleFile, env } = buildZig(file, selected, detect(file, selected));
+    return finishSelectedBuild(moduleFile, action === 'run', selected, { env, label: 'Zig' });
+  } catch (error) {
+    console.error('Zig build failed: ' + error.message);
+    return 1;
+  }
+}
+function finishSelectedBuild(moduleFile, run, selected, { env, label = 'Project' } = {}) {
   if (typeof moduleFile === 'number') return moduleFile;
   console.log('Built: ' + moduleFile);
   if (!run) return 0;
   const runtime = spawnSync(executable('wasmtime', selected), ['run', '-C', 'cache=n', moduleFile], {
-    cwd: dirname(moduleFile), stdio: 'inherit', shell: false
+    cwd: dirname(moduleFile), stdio: 'inherit', shell: false, env
   });
   if (runtime.error || runtime.signal) {
-    console.error('Project run failed: ' + (runtime.error?.message ?? runtime.signal));
+    console.error(label + ' run failed: ' + (runtime.error?.message ?? runtime.signal));
   }
   return runtime.status ?? 1;
 }

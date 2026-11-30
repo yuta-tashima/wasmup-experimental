@@ -1,0 +1,132 @@
+name: Zig native qualification (manual)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2022
+            arch: x64
+            setup: --install
+          - runner: windows-11-arm
+            arch: arm64
+            setup: --install-core
+          - runner: ubuntu-24.04
+            arch: x64
+            setup: --install
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+            setup: --install
+          - runner: macos-15-intel
+            arch: x64
+            setup: --install
+          - runner: macos-15
+            arch: arm64
+            setup: --install
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+          architecture: ${{ matrix.arch }}
+      - name: Install pinned native toolchains and qualify Zig (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+          SETUP_MODE: ${{ matrix.setup }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Assert-Exit { if ($LASTEXITCODE -ne 0) { throw "Process exit $LASTEXITCODE" } }
+          if ((node -p process.arch) -ne $env:EXPECTED_ARCH) { throw 'Native Node required' }
+          if (Test-Path .sandbox) { throw 'Expected fresh checkout' }
+          $plan = python -B install-zig.py --plan
+          Assert-Exit
+          $plan
+          $nativeHost = node -p "process.platform + '/' + process.arch"
+          if (($plan | ConvertFrom-Json).host -ne $nativeHost -or (Test-Path .sandbox)) { throw 'Native read-only plan failed' }
+          python -B -m unittest -q test_install_zig
+          Assert-Exit
+          if (Test-Path .sandbox) { throw 'Python tests wrote checkout sandbox' }
+          # Verify the actual installer first: elevated Windows runners are
+          # deliberately rejected, before downloading other toolchains.
+          python -B install-zig.py --install
+          Assert-Exit
+          node setup.mjs $env:SETUP_MODE
+          Assert-Exit
+          $selections = @(Get-ChildItem .sandbox -Directory -Filter 'setup-*')
+          if ($selections.Count -ne 1) { throw 'Expected one saved selection' }
+          $selection = Get-Content (Join-Path $selections[0].FullName 'selection.json') -Raw | ConvertFrom-Json
+          $env:WASMUP_TEST_TOOLCHAIN_ROOT = $selection.toolchainRoot
+          $env:WASMUP_TEST_RUST_ROOT = $selection.rustRoot
+          if ($env:SETUP_MODE -eq '--install') {
+            $env:WASMUP_TEST_TINYGO_ROOT = $selection.tinygoRoot
+            if (!(Test-Path -LiteralPath $env:WASMUP_TEST_TINYGO_ROOT)) { throw 'Missing TinyGo selection' }
+          }
+          $zigRuns = @(Get-ChildItem .sandbox -Directory -Filter 'zig-setup-*')
+          if ($zigRuns.Count -ne 1) { throw 'Expected one Zig installation' }
+          $env:WASMUP_TEST_ZIG_ROOT = $zigRuns[0].FullName
+          $receipt = Get-Content (Join-Path $env:WASMUP_TEST_ZIG_ROOT 'result.json') -Raw | ConvertFrom-Json
+          if ($receipt.status -ne 'PASS' -or $receipt.host -ne $nativeHost) { throw 'Invalid Zig installer receipt' }
+          $cliOptions = @('--toolchain-root', $env:WASMUP_TEST_TOOLCHAIN_ROOT, '--rust-root', $env:WASMUP_TEST_RUST_ROOT, '--zig-root', $env:WASMUP_TEST_ZIG_ROOT)
+          if ($env:SETUP_MODE -eq '--install') { $cliOptions += @('--tinygo-root', $env:WASMUP_TEST_TINYGO_ROOT) }
+          node cli.mjs @cliOptions doctor
+          Assert-Exit
+          $output = node cli.mjs @cliOptions run hello.zig
+          Assert-Exit
+          $output
+          if ($output -notcontains 'Hello from Zig WASMUP') { throw 'Unexpected Zig greeting' }
+          $output = node cli.mjs @cliOptions run-project examples/project-zig/build.zig
+          Assert-Exit
+          $output
+          if ($output -notcontains 'Hello from a WASMUP Zig project') { throw 'Unexpected Zig project greeting' }
+          node --test zig-plan.test.mjs zig-single-file.test.mjs zig-single-file.integration.test.mjs zig-project.test.mjs zig-project.integration.test.mjs project-build.test.mjs cargo-project.test.mjs tinygo-project.test.mjs project-build.integration.test.mjs
+          Assert-Exit
+      - name: Install pinned native toolchains and qualify Zig (POSIX)
+        if: runner.os != 'Windows'
+        shell: bash
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+          SETUP_MODE: ${{ matrix.setup }}
+        run: |
+          set -euo pipefail
+          test "$(id -u)" != 0
+          test "$(node -p process.arch)" = "$EXPECTED_ARCH"
+          test ! -e .sandbox && test ! -L .sandbox
+          plan="$(python -B install-zig.py --plan)"
+          printf '%s\n' "$plan"
+          native_host="$(node -p "process.platform + '/' + process.arch")"
+          test "$(node -p 'JSON.parse(process.argv[1]).host' "$plan")" = "$native_host"
+          test ! -e .sandbox && test ! -L .sandbox
+          python -B -m unittest -q test_install_zig
+          test ! -e .sandbox && test ! -L .sandbox
+          node setup.mjs "$SETUP_MODE"
+          selections=(.sandbox/setup-*/selection.json)
+          test "${#selections[@]}" = 1
+          selection="${selections[0]}"
+          export WASMUP_TEST_TOOLCHAIN_ROOT="$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).toolchainRoot' "$selection")"
+          export WASMUP_TEST_RUST_ROOT="$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).rustRoot' "$selection")"
+          export WASMUP_TEST_TINYGO_ROOT="$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).tinygoRoot' "$selection")"
+          test -d "$WASMUP_TEST_TOOLCHAIN_ROOT" && test -d "$WASMUP_TEST_RUST_ROOT" && test -d "$WASMUP_TEST_TINYGO_ROOT"
+          python -B install-zig.py --install
+          zig_runs=(.sandbox/zig-setup-*)
+          test "${#zig_runs[@]}" = 1
+          export WASMUP_TEST_ZIG_ROOT="$(cd "${zig_runs[0]}" && pwd -P)"
+          node -e 'const r=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); if(r.status!=="PASS"||r.host!==process.argv[2])process.exit(1)' "$WASMUP_TEST_ZIG_ROOT/result.json" "$native_host"
+          cli_options=(--toolchain-root "$WASMUP_TEST_TOOLCHAIN_ROOT" --rust-root "$WASMUP_TEST_RUST_ROOT" --tinygo-root "$WASMUP_TEST_TINYGO_ROOT" --zig-root "$WASMUP_TEST_ZIG_ROOT")
+          node cli.mjs "${cli_options[@]}" doctor
+          output="$(node cli.mjs "${cli_options[@]}" run hello.zig)"
+          printf '%s\n' "$output"
+          grep -Fx 'Hello from Zig WASMUP' <<<"$output"
+          output="$(node cli.mjs "${cli_options[@]}" run-project examples/project-zig/build.zig)"
+          printf '%s\n' "$output"
+          grep -Fx 'Hello from a WASMUP Zig project' <<<"$output"
+          node --test zig-plan.test.mjs zig-single-file.test.mjs zig-single-file.integration.test.mjs zig-project.test.mjs zig-project.integration.test.mjs project-build.test.mjs cargo-project.test.mjs tinygo-project.test.mjs project-build.integration.test.mjs

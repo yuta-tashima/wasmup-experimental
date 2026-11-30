@@ -1,12 +1,12 @@
 # WASMUP
 
-**One workflow. Four languages. WebAssembly.**
+**One workflow. Five languages. WebAssembly.**
 
-Build and run C, C++, Rust and Go (via TinyGo) programs with one command-line
+Build and run C, C++, Rust, Go (via TinyGo) and Zig programs with one command-line
 workflow for WASI Preview 1. Spend less time assembling toolchains and more
 time writing code.
 
-[v0.5.0 Experimental](https://github.com/yuta-tashima/wasmup-experimental/releases/tag/v0.5.0) · [MIT License](LICENSE) · Windows / Linux / macOS
+[v0.6.0 Experimental](https://github.com/yuta-tashima/wasmup-experimental/releases/tag/v0.6.0) · [MIT License](LICENSE) · Windows / Linux / macOS
 
 After setup and activation:
 
@@ -16,14 +16,14 @@ wasmup run hello.rs
 wasmup run hello_go.go
 ```
 
-![WASMUP terminal demo: four languages and multi-file Rust and Go projects](docs/wasmup-demo.gif)
+![WASMUP terminal demo: five languages and a multi-file Zig project](docs/wasmup-demo.gif)
 
 *Replay of actual Windows x64 commands after setup. Build paths are shortened,
 compiler chatter is omitted, and timing is compressed for readability.*
 
 ## Why WASMUP?
 
-- **One setup workflow** for the supported C, C++, Rust and Go toolchains.
+- **One setup workflow** for C, C++, Rust and Go; optional pinned Zig setup.
 - **Verified downloads:** pinned versions and recorded SHA-256 hashes.
 - **One CLI:** build or run individual source files and small multi-file projects.
 - **No permanent PATH or shell profile changes:** activate only for your session.
@@ -33,7 +33,7 @@ Start with a Hello World example, or try a small project. Go requires TinyGo
 and is not supported on native Windows ARM64. Cargo and Go module support
 is currently limited to projects without external dependencies.
 
-[Quick start](#quick-start) · [Project builds](#project-builds-new-in-v050) · [Supported hosts](#supported-experimental-hosts) · [Limitations](#advanced-and-recovery)
+[Quick start](#quick-start) · [Project builds](#project-builds) · [Zig setup](#zig-new-in-v060) · [Supported hosts](#supported-experimental-hosts) · [Limitations](#advanced-and-recovery)
 
 ## Quick start
 
@@ -110,7 +110,7 @@ to execute a generated WASM module. The activation is per shell session; no
 persistent PATH or profile edits. Existing commands and selections are never
 replaced. Keep the checkout and the retained runs in place.
 
-## Project builds (new in v0.5.0)
+## Project builds
 
 After activating a successful setup, try the included samples:
 
@@ -128,16 +128,48 @@ uses explicit existing executable paths; the mixed C/C++ sample was qualified
 on Ubuntu x64 only. See [project builds](PROJECT-BUILDS.md) for setup,
 commands and trust limits.
 
+## Zig (new in v0.6.0)
+
+After the normal setup and activation, optionally install pinned Zig 0.17.1.
+Use a standard user session, not administrator/root. Native Windows ARM64
+Zig is not yet qualified. Zig needs HTTPS access to ziglang.org.
+
+Windows PowerShell:
+
+```powershell
+py -3.12 install-zig.py --install
+$zigRun = '<actual Zig run directory printed by the installer>'
+wasmup --zig-root $zigRun doctor
+wasmup --zig-root $zigRun run hello.zig
+wasmup --zig-root $zigRun run-project examples/project-zig/build.zig
+```
+
+Linux/macOS:
+
+```sh
+python3 -B install-zig.py --install
+zigRun='<actual Zig run directory printed by the installer>'
+wasmup --zig-root "$zigRun" run hello.zig
+wasmup --zig-root "$zigRun" run-project examples/project-zig/build.zig
+```
+
+Expected greeting: `Hello from Zig WASMUP` or
+`Hello from a WASMUP Zig project`. The installer verifies the archive's
+size and SHA-256. Zig is opt-in; the default setup is unchanged.
+Projects must be trusted, self-contained, and follow the
+[Zig project contract](ZIG-SETUP.md#build-and-run-a-trusted-zig-project).
+External Zig package dependencies and build.zig.zon are not supported.
+
 ## Supported experimental hosts
 
 | Native host | Languages | Prerequisites |
 | --- | --- | --- |
-| Windows x64 | C/C++/Rust/Go | Node.js, PowerShell 5.1+, inbox curl.exe and tar.exe, Python 3.12+ with py launcher |
+| Windows x64 | C/C++/Rust/Go + optional Zig | Node.js, PowerShell 5.1+, inbox curl.exe and tar.exe, Python 3.12+ with py launcher |
 | Windows ARM64 | C/C++/Rust | Native ARM64 Node.js and PowerShell, inbox curl.exe and tar.exe |
-| Linux x64 | C/C++/Rust/Go | Node.js, GNU/Linux, Python 3.12+ with TLS/gzip/lzma |
-| Linux ARM64 | C/C++/Rust/Go | Native ARM64 Node.js, GNU/Linux, Python 3.12+ with TLS/gzip/lzma |
-| macOS x64 | C/C++/Rust/Go | Native Intel Node.js and Python 3.12+ with TLS/gzip/lzma |
-| macOS ARM64 | C/C++/Rust/Go | Native ARM64 Node.js and Python 3.12+ with TLS/gzip/lzma |
+| Linux x64 | C/C++/Rust/Go + optional Zig | Node.js, GNU/Linux, Python 3.12+ with TLS/gzip/lzma |
+| Linux ARM64 | C/C++/Rust/Go + optional Zig | Native ARM64 Node.js, GNU/Linux, Python 3.12+ with TLS/gzip/lzma |
+| macOS x64 | C/C++/Rust/Go + optional Zig | Native Intel Node.js and Python 3.12+ with TLS/gzip/lzma |
+| macOS ARM64 | C/C++/Rust/Go + optional Zig | Native ARM64 Node.js and Python 3.12+ with TLS/gzip/lzma |
 
 Use a working CA store. On POSIX, all checkout ancestors must be ordinary
 directories without group/world write permission; existing .sandbox must
@@ -151,6 +183,13 @@ cache isolation was tested on the five four-language hosts. A separate Ubuntu
 24.04 x64 job passed the CMake/Ninja sample build and execution. Those checks do not certify consumer PCs or
 this separately prepared snapshot's own hosted CI. Ubuntu 22.04 was tested
 for the earlier C/C++ flow, not the unified Rust setup.
+
+Zig qualification: fresh pinned installs and single-file/project tests
+passed on Windows x64 (local development PC), Linux x64/ARM64 and macOS
+Intel/Apple Silicon (hosted CI), 41 focused tests per host. Windows ARM64
+Zig remains unqualified; the hosted Windows runners are elevated and the
+Zig installer intentionally rejects elevation. These results are for the
+underlying development implementation, not native CI of this public snapshot.
 
 ## Advanced and recovery
 
@@ -170,7 +209,7 @@ for the earlier C/C++ flow, not the unified Rust setup.
   signatures or ongoing integrity checks. Trust only unmodified runs.
 - Without selection, development discovery uses local toolchains or PATH
   and may replace same-name output in dist. This is not the recommended setup.
-- External Cargo/Go dependencies, arbitrary CMake projects, other CPU
+- External Cargo/Go/Zig dependencies, arbitrary CMake projects, other CPU
   architectures, emulation (including Rosetta), musl and WASI Preview 2/3
   are not qualified.
   Native tools and inputs must be trusted; this is not a security sandbox.
@@ -179,8 +218,8 @@ for the earlier C/C++ flow, not the unified Rust setup.
 
 Run `node --test`. Integration tests skip when matching tools/hosts or explicit
 test environment variables are absent. POSIX Rust offline tests can also be
-run with `python3 -B test_install_rust_posix.py`. TinyGo archive tests:
-`python3 -B test_install_tinygo.py` (Windows: py -3 -B). Hosted workflows are manual.
+run with `python3 -B test_install_rust_posix.py`. TinyGo and Zig archive tests:
+`python3 -B -m unittest test_install_tinygo test_install_zig` (Windows: py -3 -B). Hosted workflows are manual.
 The package remains private in npm; no npm publication is configured.
 
 ## Licensing

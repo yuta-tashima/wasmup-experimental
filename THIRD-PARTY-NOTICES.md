@@ -42,3 +42,11 @@ component inventories before sharing any downloaded or compiled binary.
 Official archives are downloaded by the user and checked against recorded
 SHA256 values. Preserve all upstream notices. This is not an exhaustive
 inventory of compiled-in dependencies or linked Go/Wasm runtime code.
+
+## Zig installer additions (v0.6.0)
+
+Zig 0.17.1 is downloaded from the official Zig distribution site after
+explicit user request, with pinned size and SHA256. See the [Zig source and
+license notices](https://github.com/ziglang/zig) and preserve all notices in
+the upstream archive. No Zig compiler, standard library, libc or compiled
+Wasm is redistributed by this source snapshot.

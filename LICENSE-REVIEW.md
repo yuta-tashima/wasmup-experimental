@@ -103,3 +103,10 @@ runtime inventories are not cleared for binary redistribution.
 New project adapters and examples are source-only. Optional CMake and Ninja
 are user-provided tools, not bundled or downloaded by WASMUP. The existing
 upstream binary redistribution exclusions remain in force.
+
+## v0.6.0 scope
+
+Zig installer, project adapter and examples are source-only. The Zig archive
+is retrieved by the user; no compiler, libc, cached or linked WASM outputs
+are included. A separate exact-component review is required before binary
+redistribution. The terminal demo is a replay of actual command output.

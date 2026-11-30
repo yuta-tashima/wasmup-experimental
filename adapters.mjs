@@ -31,10 +31,17 @@ export const adapters = Object.freeze({
     language: 'TinyGo',
     compiler: 'tinygo',
     args: (file, out) => ['build', '-target=wasi', '-o', out, file]
+  },
+  '.zig': {
+    language: 'Zig',
+    compiler: 'zig',
+    args: (file, out, { zigTarget }) => ['build-exe', file, '-target', zigTarget, '-lc', '-femit-bin=' + out]
   }
 });
 export function detect(file, context = {}) {
-  const adapter = adapters[extname(file).toLowerCase()];
+  const extension = extname(file).toLowerCase();
+  if (extension === '.zig' && !context.zigTarget) return null;
+  const adapter = adapters[extension];
   if (!adapter) return null;
   return { ...adapter, args: (out) => adapter.args(file, out, context) };
 }
