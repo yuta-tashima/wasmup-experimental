@@ -12,6 +12,8 @@ import { sandboxToolchain, selectedTinyGoEnv, withRust, withTinyGo } from './san
 import { setupUser, userSelection } from './windows-user.mjs';
 import { buildZig, checkZigVersion, withZig } from './zig-single-file.mjs';
 import { buildZigProject, readZigProject } from './zig-project.mjs';
+import { buildAssemblyScript, checkAssemblyScriptVersion, withAssemblyScript } from './assemblyscript-single-file.mjs';
+import { buildAssemblyScriptProject, checkAssemblyScriptProjectWorkspace, readAssemblyScriptProject } from './assemblyscript-project.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const sdk = join(root, '.toolchains', 'wasi-sdk', 'wasi-sdk-34.0-x86_64-windows');
@@ -99,9 +101,13 @@ export function main(args) {
     try { return setupUser(args.slice(1), join(root, 'cli.mjs')); }
     catch (error) { console.error('User setup failed: ' + error.message); return 2; }
   }
-  let selected, rustRoot, tinygoRoot, zigRoot;
+  let selected, rustRoot, tinygoRoot, zigRoot, asRoot;
   const positional = [];
   for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--as-root') {
+      if (asRoot || !args[i + 1] || args[i + 1].startsWith('--')) { console.error('--as-root requires one directory'); return 2; }
+      asRoot = args[++i]; continue;
+    }
     if (args[i] === '--zig-root') {
       if (zigRoot || !args[i + 1] || args[i + 1].startsWith('--')) { console.error('--zig-root requires one directory'); return 2; }
       zigRoot = args[++i]; continue;
@@ -121,6 +127,19 @@ export function main(args) {
     }
     try { selected = option === '--selection-file' ? userSelection(args[++i]) : sandboxToolchain(args[++i]); }
     catch (error) { console.error('Invalid ' + option + ': ' + error.message); return 2; }
+  }
+  if (asRoot) {
+    const [action, input] = positional;
+    const assemblyScriptProject = ['build-project', 'run-project'].includes(action) &&
+      positional.length === 2 && basename(resolve(input)) === 'wasmup-as.json';
+    if (!(action === 'doctor' && positional.length === 1) &&
+        !(['build', 'run'].includes(action) && positional.length === 2 && extname(input) === '.ts') &&
+        !assemblyScriptProject) {
+      console.error('--as-root requires doctor, build <file.ts>, run <file.ts>, build-project <wasmup-as.json>, or run-project <wasmup-as.json>');
+      return 2;
+    }
+    try { selected = withAssemblyScript(selected, asRoot); }
+    catch (error) { console.error('Invalid --as-root: ' + error.message); return 2; }
   }
   if (rustRoot) {
     try { selected = withRust(selected, rustRoot); }
@@ -154,7 +173,7 @@ function execute(args, selected) {
   }
   if (action === 'build-project' || action === 'run-project') {
     if (args.length !== 2 || !input) {
-      console.error('Usage: wasmup (--toolchain-root <install-run-directory> | --selection-file <selection.json>) [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--zig-root <zig-run>] ' + action + ' <wasmup.json|Cargo.toml|go.mod|build.zig>');
+      console.error('Usage: wasmup (--toolchain-root <install-run-directory> | --selection-file <selection.json>) [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--zig-root <zig-run>] [--as-root <assemblyscript-run>] ' + action + ' <wasmup.json|Cargo.toml|go.mod|build.zig|wasmup-as.json>');
       return 2;
     }
     if (!selected) {
@@ -174,6 +193,13 @@ function execute(args, selected) {
       missing ||= !available;
       console.log(name + ': ' + (available ? 'available (' + executable(name, selected) + ')' : 'missing'));
     }
+    if (selected?.assemblyScript) {
+      let available = false;
+      try { checkAssemblyScriptVersion(selected.assemblyScript); available = true; }
+      catch (error) { console.error('AssemblyScript compiler check failed: ' + error.message); }
+      availability.set('assemblyscript', available);
+      console.log('assemblyscript: ' + (available ? 'available (' + selected.assemblyScript.compiler + ')' : 'missing or unavailable'));
+    }
     if (!selected || selected.rust) {
       const ready = rustTargetAvailable(selected);
       console.log('rustc target wasm32-wasip1: ' + (ready ? 'available' : 'missing or unavailable'));
@@ -181,14 +207,23 @@ function execute(args, selected) {
     }
     if (selected?.tinygo && !['clang','clang++','tinygo','wasmtime'].every(name=>commandAvailable(name,selected))) return 3;
     if (selected?.zig && !['clang', 'clang++', 'zig', 'wasmtime'].every(name => availability.get(name))) return 3;
+    if (selected?.assemblyScript && !['clang', 'clang++', 'assemblyscript', 'wasmtime'].every(name => availability.get(name))) return 3;
     return ['linux-x64', 'linux-arm64', 'macos-arm64', 'macos-x64','windows-arm64'].includes(selected?.platform) && missing ? 3 : 0;
   }
   if (!['build', 'run'].includes(action) || !input) {
-    console.error('Usage: wasmup [--toolchain-root <install-run-directory> | --selection-file <selection.json>] [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--zig-root <zig-run>] doctor | build <file.c|file.cpp|file.rs|file.go|file.zig> | run <source-file|file.wasm>\nWith a selected toolchain: build-project <wasmup.json|Cargo.toml|go.mod|build.zig> | run-project <wasmup.json|Cargo.toml|go.mod|build.zig>\nWith a selected toolchain and WASMUP_CMAKE/WASMUP_NINJA: build-cmake <CMakeLists.txt> <target> | run-cmake <CMakeLists.txt> <target>\nOpt-in setup: node cli.mjs setup-user <successful-run> [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--user-directory <fresh-absolute-directory>]');
+    console.error('Usage: wasmup [--toolchain-root <install-run-directory> | --selection-file <selection.json>] [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--zig-root <zig-run>] doctor | build <file.c|file.cpp|file.rs|file.go|file.zig> | run <source-file|file.wasm>\nWith a selected toolchain: --as-root <assemblyscript-run> doctor | build <file.ts> | run <file.ts> | build-project <wasmup-as.json> | run-project <wasmup-as.json>\nWith a selected toolchain: build-project <wasmup.json|Cargo.toml|go.mod|build.zig> | run-project <wasmup.json|Cargo.toml|go.mod|build.zig>\nWith a selected toolchain and WASMUP_CMAKE/WASMUP_NINJA: build-cmake <CMakeLists.txt> <target> | run-cmake <CMakeLists.txt> <target>\nOpt-in setup: node cli.mjs setup-user <successful-run> [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--user-directory <fresh-absolute-directory>]');
     return 2;
   }
   const file = resolve(input);
+  const assemblyScriptSource = extname(file) === '.ts';
+  if (assemblyScriptSource && !selected?.assemblyScript) {
+    console.error(action + ' with an AssemblyScript source requires --as-root and an existing C/C++ toolchain selection');
+    return 2;
+  }
   if (!existsSync(file)) { console.error('Input not found: ' + file); return 2; }
+  if (assemblyScriptSource) {
+    return executeAssemblyScript(action === 'run', selected, () => buildAssemblyScript(file, selected.assemblyScript));
+  }
   if (extname(file).toLowerCase() === '.zig') {
     if (args.length !== 2) { console.error('Usage: wasmup ' + action + ' <file.zig>'); return 2; }
     return executeZig(action, file, selected);
@@ -227,8 +262,9 @@ function executeCmake(action, input, target, selected) {
 }
 function executeProject(action, input, selected) {
   const manifest = basename(resolve(input));
+  if (manifest === 'wasmup-as.json') return executeAssemblyScriptProject(action, input, selected);
   if (!['wasmup.json', 'Cargo.toml', 'go.mod', 'build.zig'].includes(manifest)) {
-    console.error('Invalid project manifest: Expected a file named wasmup.json, Cargo.toml, go.mod or build.zig');
+    console.error('Invalid project manifest: Expected a file named wasmup.json, Cargo.toml, go.mod, build.zig or wasmup-as.json');
     return 2;
   }
   const zig = manifest === 'build.zig';
@@ -280,6 +316,30 @@ function executeZig(action, file, selected) {
     return finishSelectedBuild(moduleFile, action === 'run', selected, { env, label: 'Zig' });
   } catch (error) {
     console.error('Zig build failed: ' + error.message);
+    return 1;
+  }
+}
+function executeAssemblyScriptProject(action, input, selected) {
+  if (!selected.assemblyScript) {
+    console.error(action + ' with wasmup-as.json requires --as-root');
+    return 2;
+  }
+  let project;
+  try { project = readAssemblyScriptProject(input); }
+  catch (error) { console.error('Invalid project manifest: ' + error.message); return 2; }
+  try { checkAssemblyScriptProjectWorkspace(project, selected.assemblyScript); }
+  catch (error) { console.error('Invalid AssemblyScript project workspace: ' + error.message); return 2; }
+  return executeAssemblyScript(action === 'run-project', selected,
+    () => buildAssemblyScriptProject(project, selected.assemblyScript));
+}
+function executeAssemblyScript(run, selected, build) {
+  try { checkAssemblyScriptVersion(selected.assemblyScript); }
+  catch (error) { console.error('Invalid --as-root: ' + error.message); return 2; }
+  try {
+    const { moduleFile, env } = build();
+    return finishSelectedBuild(moduleFile, run, selected, { env, label: 'AssemblyScript' });
+  } catch (error) {
+    console.error('AssemblyScript build failed: ' + error.message);
     return 1;
   }
 }

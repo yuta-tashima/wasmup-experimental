@@ -46,7 +46,7 @@ test('fresh Windows checkout: install, persistent selection, short command in tw
   const dir = fixture(t);
   const checkout = join(dir, 'checkout');
   mkdirSync(checkout); mkdirSync(join(checkout, 'scripts'));
-  for (const name of ['install.ps1', 'cli.mjs', 'adapters.mjs', 'project-build.mjs', 'cargo-project.mjs', 'tinygo-project.mjs', 'cmake-project.mjs', 'zig-project.mjs', 'zig-single-file.mjs', 'zig-plan.mjs', 'scripts/official-pins-zig.json', 'sandbox-toolchain.mjs', 'windows-user.mjs', 'hello.c', 'hello_cpp.cpp',
+  for (const name of ['install.ps1', 'cli.mjs', 'adapters.mjs', 'project-build.mjs', 'cargo-project.mjs', 'tinygo-project.mjs', 'cmake-project.mjs', 'zig-project.mjs', 'zig-single-file.mjs', 'zig-plan.mjs', 'assemblyscript-single-file.mjs', 'assemblyscript-project.mjs', 'scripts/official-pins-zig.json', 'sandbox-toolchain.mjs', 'windows-user.mjs', 'hello.c', 'hello_cpp.cpp',
     'scripts/c-hello.ps1', 'scripts/official-pins.json']) copyFileSync(join(root, name), join(checkout, name));
   const local = join(dir, 'local app data'); mkdirSync(local);
   const env = { ...process.env, LOCALAPPDATA: local, PATH: dirname(process.execPath), Path: dirname(process.execPath) };

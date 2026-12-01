@@ -1,6 +1,6 @@
-# C, C++, Rust, Go and Zig project builds
+# C, C++, Rust, Go, Zig and AssemblyScript project builds
 
-Pass the path to `wasmup.json` for C/C++, `Cargo.toml` for Rust,  `go.mod` for Go, or `build.zig` for Zig to `build-project` or `run-project`. Optional CMake builds use their own commands. Use the actual retained installer runs in place of the example paths.
+Pass the path to `wasmup.json` for C/C++, `Cargo.toml` for Rust, `go.mod` for Go, `build.zig` for Zig, or `wasmup-as.json` for AssemblyScript to `build-project` or `run-project`. Optional CMake builds use their own commands. Use the actual retained installer runs in place of the example paths.
 
 ## C and C++
 
@@ -108,13 +108,46 @@ through Zig's standard install step. WASMUP uses a fresh prefix and passes
 The script runs native code with your account's permissions and can access the
 network or write files on its own. [Full Zig project contract and tests](ZIG-SETUP.md#build-and-run-a-trusted-zig-project)
 
+## Trusted AssemblyScript projects (v0.7.0 experimental)
+
+Select host-matching C/C++ and AssemblyScript installs. Use the native Node.js
+path and version recorded by the AssemblyScript installer.
+
+```sh
+node cli.mjs --toolchain-root "<existing-install-run>" --as-root "<existing-as-run>" build-project examples/project-as/wasmup-as.json
+node cli.mjs --selection-file "<selection.json>" --as-root "<existing-as-run>" run-project examples/project-as/wasmup-as.json
+```
+
+```json
+{
+  "version": 1,
+  "entry": "assembly/main.ts"
+}
+```
+
+The manifest has exactly these two fields. Use a literal path to an existing
+regular lowercase `.ts` entry relative to the manifest directory. WASMUP
+rejects absolute entries, traversal, duplicate or unknown keys, and symlink
+or junction redirects in the manifest and entry paths. The sample uses a
+relative import of `assembly/message.ts`.
+
+The selected compiler receives a fresh, empty `asconfig.json` and the fixed
+WASI compiler flags. It builds `main.wasm` in a new `project-as-*` directory
+under the selected C/C++ workspace, outside the source project. Use trusted
+AssemblyScript with self-contained relative imports. Custom configuration,
+transforms and external dependencies are unsupported. The compiler resolves
+imports with the caller's filesystem and network permissions. WASMUP does
+not enforce the dependency graph or sandbox compilation. [AssemblyScript setup and project contract](AS-SETUP.md#build-and-run-a-trusted-project)
+
 ## Build output
 
-Each `build-project` or `run-project` invocation uses a fresh `<existing-install-run>/workspace/project-*/` directory. Clang writes `<name>.wasm`, TinyGo writes `main.wasm`, Cargo writes `target/wasm32-wasip1/debug/<name>.wasm`, and Zig installs `install/bin/wasmup.wasm` under that directory. The CLI validates the WebAssembly before printing `Built: <path>`. `run-project` builds a fresh artifact and executes it with the selected Wasmtime. Previous artifacts are retained, and failed builds may leave their own directory for inspection.
+Each `build-project` or `run-project` invocation uses a fresh `<existing-install-run>/workspace/project-*/` directory. Clang writes `<name>.wasm`, TinyGo and AssemblyScript write `main.wasm`, Cargo writes `target/wasm32-wasip1/debug/<name>.wasm`, and Zig installs `install/bin/wasmup.wasm` under that directory. The CLI validates the WebAssembly before printing `Built: <path>`. `run-project` builds a fresh artifact and executes it with the selected Wasmtime. Previous artifacts are retained, and failed builds may leave their own directory for inspection.
 
 The existing `build` and `run` commands continue to accept individual source files or, for `run`, a Wasm module.
 
 ## Tests
+
+Run `node --test assemblyscript-project.test.mjs` for offline AssemblyScript project tests. For the native integration test, set `WASMUP_TEST_TOOLCHAIN_ROOT` and `WASMUP_TEST_AS_ROOT` to successful host-matching runs and launch `node --test assemblyscript-project.integration.test.mjs` with the installer-recorded Node.
 
 Run `node --test project-build.test.mjs cargo-project.test.mjs tinygo-project.test.mjs` for manifest and build validation. For real native tests, set `WASMUP_TEST_TOOLCHAIN_ROOT` to `toolchainRoot` from a successful host-matching `selection.json`. Set `WASMUP_TEST_RUST_ROOT` from `rustRoot` for Cargo and `WASMUP_TEST_TINYGO_ROOT` from `tinygoRoot` for TinyGo. Run `node --test project-build.integration.test.mjs`. Tests skip when a required variable is absent and fail if an explicit selection cannot be used. The native Windows ARM64 test in `windows-arm64.test.mjs` checks that both Go project commands reject a valid core selection.
 

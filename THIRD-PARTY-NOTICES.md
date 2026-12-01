@@ -50,3 +50,11 @@ explicit user request, with pinned size and SHA256. See the [Zig source and
 license notices](https://github.com/ziglang/zig) and preserve all notices in
 the upstream archive. No Zig compiler, standard library, libc or compiled
 Wasm is redistributed by this source snapshot.
+
+## AssemblyScript installer additions (v0.7.0)
+
+AssemblyScript 0.28.21, Binaryen 131.0.0-nightly.20260721 and long 5.3.2
+(all Apache-2.0 according to the pinned packages' own manifests) are retrieved
+from npm on explicit user request. See the upstream package license notices;
+preserve them in retained installations. No npm package or compiled WASM is
+redistributed in this source snapshot.

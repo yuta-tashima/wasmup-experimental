@@ -1,12 +1,12 @@
 # WASMUP
 
-**One workflow. Five languages. WebAssembly.**
+**One workflow. Six languages. WebAssembly.**
 
-Build and run C, C++, Rust, Go (via TinyGo) and Zig programs with one command-line
+Build and run C, C++, Rust, Go (via TinyGo), Zig and AssemblyScript programs with one command-line
 workflow for WASI Preview 1. Spend less time assembling toolchains and more
 time writing code.
 
-[v0.6.0 Experimental](https://github.com/yuta-tashima/wasmup-experimental/releases/tag/v0.6.0) · [MIT License](LICENSE) · Windows / Linux / macOS
+[v0.7.0 Experimental](https://github.com/yuta-tashima/wasmup-experimental/releases/tag/v0.7.0) · [MIT License](LICENSE) · Windows / Linux / macOS
 
 After setup and activation:
 
@@ -16,15 +16,15 @@ wasmup run hello.rs
 wasmup run hello_go.go
 ```
 
-![WASMUP terminal demo: five languages and a multi-file Zig project](docs/wasmup-demo.gif)
+![WASMUP terminal demo: six languages and a multi-file AssemblyScript project](docs/wasmup-demo.gif)
 
 *Replay of actual Windows x64 commands after setup. Build paths are shortened,
 compiler chatter is omitted, and timing is compressed for readability.*
 
 ## Why WASMUP?
 
-- **One setup workflow** for C, C++, Rust and Go; optional pinned Zig setup.
-- **Verified downloads:** pinned versions and recorded SHA-256 hashes.
+- **One setup workflow** for C, C++, Rust and Go; optional pinned Zig and AssemblyScript setup.
+- **Verified downloads:** pinned versions and recorded SHA-256 or SHA-512 integrity hashes.
 - **One CLI:** build or run individual source files and small multi-file projects.
 - **No permanent PATH or shell profile changes:** activate only for your session.
 - **Keep your previous builds:** selected builds retain their artifacts.
@@ -33,7 +33,7 @@ Start with a Hello World example, or try a small project. Go requires TinyGo
 and is not supported on native Windows ARM64. Cargo and Go module support
 is currently limited to projects without external dependencies.
 
-[Quick start](#quick-start) · [Project builds](#project-builds) · [Zig setup](#zig-new-in-v060) · [Supported hosts](#supported-experimental-hosts) · [Limitations](#advanced-and-recovery)
+[Quick start](#quick-start) · [Project builds](#project-builds) · [Zig setup](#zig-new-in-v060) · [AssemblyScript setup](#assemblyscript-new-in-v070) · [Supported hosts](#supported-experimental-hosts) · [Limitations](#advanced-and-recovery)
 
 ## Quick start
 
@@ -160,20 +160,50 @@ Projects must be trusted, self-contained, and follow the
 [Zig project contract](ZIG-SETUP.md#build-and-run-a-trusted-zig-project).
 External Zig package dependencies and build.zig.zon are not supported.
 
+## AssemblyScript (new in v0.7.0)
+
+Optionally install AssemblyScript 0.28.21 after normal setup. Use native Node.js
+20+ and npm 10+ with Python 3.12, a standard user account and HTTPS access to
+registry.npmjs.org. Provide absolute paths to the real Node and npm-cli.js.
+The installer pins all three npm packages and verifies SHA-512 integrity
+through npm ci, with lifecycle scripts disabled.
+
+Windows PowerShell (adjust these paths to your installation):
+
+~~~powershell
+$node = 'C:\Program Files\nodejs\node.exe'
+$npmCli = 'C:\Program Files\nodejs\node_modules\npm\bin\npm-cli.js'
+py -3.12 -I -B install-assemblyscript.py --install --node $node --npm-cli $npmCli
+$asRun = '<actual AssemblyScript run directory printed by the installer>'
+wasmup --as-root $asRun doctor
+wasmup --as-root $asRun run hello_as.ts
+wasmup --as-root $asRun run-project examples/project-as/wasmup-as.json
+~~~
+
+Linux/macOS: use python3 -I -B with the same installer and flags, providing
+absolute canonical paths to native Node and npm-cli.js. See
+[AssemblyScript setup](AS-SETUP.md) for the complete contract.
+
+Use the same Node executable path and version as at installation. The expected
+output is Hello from AssemblyScript WASMUP or Hello from a WASMUP
+AssemblyScript project. This supports trusted AssemblyScript WASI Preview 1
+sources, not arbitrary TypeScript, Node.js APIs, custom transforms or
+external package dependencies. The default four-language setup is unchanged.
+
 ## Supported experimental hosts
 
 | Native host | Languages | Prerequisites |
 | --- | --- | --- |
-| Windows x64 | C/C++/Rust/Go + optional Zig | Node.js, PowerShell 5.1+, inbox curl.exe and tar.exe, Python 3.12+ with py launcher |
+| Windows x64 | C/C++/Rust/Go + optional Zig and AssemblyScript | Node.js, PowerShell 5.1+, inbox curl.exe and tar.exe, Python 3.12+ with py launcher |
 | Windows ARM64 | C/C++/Rust | Native ARM64 Node.js and PowerShell, inbox curl.exe and tar.exe |
-| Linux x64 | C/C++/Rust/Go + optional Zig | Node.js, GNU/Linux, Python 3.12+ with TLS/gzip/lzma |
-| Linux ARM64 | C/C++/Rust/Go + optional Zig | Native ARM64 Node.js, GNU/Linux, Python 3.12+ with TLS/gzip/lzma |
-| macOS x64 | C/C++/Rust/Go + optional Zig | Native Intel Node.js and Python 3.12+ with TLS/gzip/lzma |
-| macOS ARM64 | C/C++/Rust/Go + optional Zig | Native ARM64 Node.js and Python 3.12+ with TLS/gzip/lzma |
+| Linux x64 | C/C++/Rust/Go + optional Zig and AssemblyScript | Node.js, GNU/Linux, Python 3.12+ with TLS/gzip/lzma |
+| Linux ARM64 | C/C++/Rust/Go + optional Zig and AssemblyScript | Native ARM64 Node.js, GNU/Linux, Python 3.12+ with TLS/gzip/lzma |
+| macOS x64 | C/C++/Rust/Go + optional Zig and AssemblyScript | Native Intel Node.js and Python 3.12+ with TLS/gzip/lzma |
+| macOS ARM64 | C/C++/Rust/Go + optional Zig and AssemblyScript | Native ARM64 Node.js and Python 3.12+ with TLS/gzip/lzma |
 
 Use a working CA store. On POSIX, all checkout ancestors must be ordinary
 directories without group/world write permission; existing .sandbox must
-be user-owned with mode 700. No npm install is required.
+be user-owned with mode 700. npm is only required for optional AssemblyScript installation.
 
 The underlying development implementation passed six native hosted CI jobs:
 Windows Server 2022 x64, Windows 11 ARM64 (core only), Ubuntu 24.04 x64/ARM64
@@ -190,6 +220,15 @@ Intel/Apple Silicon (hosted CI), 41 focused tests per host. Windows ARM64
 Zig remains unqualified; the hosted Windows runners are elevated and the
 Zig installer intentionally rejects elevation. These results are for the
 underlying development implementation, not native CI of this public snapshot.
+
+AssemblyScript qualification: native installation, single-file and project
+smoke tests passed on Windows x64, Linux x64/ARM64 and macOS Intel/Apple
+Silicon. Final six-language hosted CI passed 49 tests on each of the four
+Linux/macOS hosts (196 total, no failures or skips). On Windows x64, the
+AssemblyScript-focused native suite passed 15 tests with one symlink fixture
+skipped due to OS permissions. Windows ARM64 AssemblyScript and Zig remain
+unqualified. These results apply to the development implementation, not
+hosted CI of this separately prepared public snapshot.
 
 ## Advanced and recovery
 
@@ -209,7 +248,7 @@ underlying development implementation, not native CI of this public snapshot.
   signatures or ongoing integrity checks. Trust only unmodified runs.
 - Without selection, development discovery uses local toolchains or PATH
   and may replace same-name output in dist. This is not the recommended setup.
-- External Cargo/Go/Zig dependencies, arbitrary CMake projects, other CPU
+- External Cargo/Go/Zig/AssemblyScript dependencies, arbitrary CMake projects, other CPU
   architectures, emulation (including Rosetta), musl and WASI Preview 2/3
   are not qualified.
   Native tools and inputs must be trusted; this is not a security sandbox.
@@ -218,8 +257,8 @@ underlying development implementation, not native CI of this public snapshot.
 
 Run `node --test`. Integration tests skip when matching tools/hosts or explicit
 test environment variables are absent. POSIX Rust offline tests can also be
-run with `python3 -B test_install_rust_posix.py`. TinyGo and Zig archive tests:
-`python3 -B -m unittest test_install_tinygo test_install_zig` (Windows: py -3 -B). Hosted workflows are manual.
+run with `python3 -B test_install_rust_posix.py`. TinyGo, Zig and AssemblyScript installer tests:
+`python3 -B -m unittest test_install_tinygo test_install_zig test_install_assemblyscript` (Windows: py -3 -B). Hosted workflows are manual.
 The package remains private in npm; no npm publication is configured.
 
 ## Licensing

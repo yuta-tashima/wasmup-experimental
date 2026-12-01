@@ -9,12 +9,17 @@ export function isPortableArtifactName(name) {
   return typeof name === 'string' && /^[a-z0-9][a-z0-9_-]*$/i.test(name) && !deviceName.test(name);
 }
 
-function projectPath(root, value, label) {
+export function literalProjectPathParts(value, label) {
   const parts = typeof value === 'string' ? value.split(/[/\\]/) : [];
   if (!parts[0] || /[<>:"|?*\x00-\x1f]/.test(value) ||
       parts.some(part => part === '..' || deviceName.test(part) || (part !== '.' && /[. ]$/.test(part)))) {
     throw new Error(label + ' must be a relative literal path without traversal');
   }
+  return parts;
+}
+
+function projectPath(root, value, label) {
+  const parts = literalProjectPathParts(value, label);
   const prefix = root.endsWith(sep) ? root : root + sep;
   let path = root;
   for (const part of parts) {
@@ -29,13 +34,7 @@ function projectPath(root, value, label) {
   return path;
 }
 
-export function readProjectManifest(input) {
-  const file = resolve(input);
-  if (basename(file) !== 'wasmup.json') throw new Error('Expected a file named wasmup.json');
-  const root = realpathSync.native(dirname(file));
-  const manifest = projectPath(root, 'wasmup.json', 'Manifest');
-  if (!statSync(manifest).isFile()) throw new Error('Manifest must be a regular file');
-  const content = readFileSync(manifest, 'utf8').replace(/^\uFEFF/, '');
+export function parseProjectManifest(content, allowedFields) {
   const data = JSON.parse(content);
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
     throw new Error('Manifest must be a JSON object');
@@ -46,10 +45,21 @@ export function readProjectManifest(input) {
   for (const [token] of content.matchAll(/"(?:[^"\\]|\\.)*"\s*:?/g)) {
     if (!token.endsWith(':')) continue;
     const field = JSON.parse(token.slice(0, -1));
-    if (!fields.has(field)) throw new Error('Unsupported manifest field: ' + field);
+    if (!allowedFields.has(field)) throw new Error('Unsupported manifest field: ' + field);
     if (keys.has(field)) throw new Error('Duplicate manifest field: ' + field);
     keys.add(field);
   }
+  return data;
+}
+
+export function readProjectManifest(input) {
+  const file = resolve(input);
+  if (basename(file) !== 'wasmup.json') throw new Error('Expected a file named wasmup.json');
+  const root = realpathSync.native(dirname(file));
+  const manifest = projectPath(root, 'wasmup.json', 'Manifest');
+  if (!statSync(manifest).isFile()) throw new Error('Manifest must be a regular file');
+  const content = readFileSync(manifest, 'utf8').replace(/^\uFEFF/, '');
+  const data = parseProjectManifest(content, fields);
   const { version, name, language, sources, includeDirs = [] } = data;
   if (version !== 1) throw new Error('Manifest version must be 1');
   if (!isPortableArtifactName(name)) {

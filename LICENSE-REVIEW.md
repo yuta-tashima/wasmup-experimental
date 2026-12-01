@@ -110,3 +110,7 @@ Zig installer, project adapter and examples are source-only. The Zig archive
 is retrieved by the user; no compiler, libc, cached or linked WASM outputs
 are included. A separate exact-component review is required before binary
 redistribution. The terminal demo is a replay of actual command output.
+
+## v0.7.0 scope
+
+AssemblyScript installer, exact npm lockfile, adapter and examples are source-only. The three upstream npm packages are downloaded by the user, not redistributed. Separate component review is required for binary redistribution.
