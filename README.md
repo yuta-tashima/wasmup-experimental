@@ -4,9 +4,9 @@
 
 Build and run C, C++, Rust, Go (via TinyGo), Zig and AssemblyScript programs with one command-line
 workflow for WASI Preview 1. Spend less time assembling toolchains and more
-time writing code.
+time writing code. Now combine C, Rust and Go in one linked WASI application.
 
-[v0.7.0 Experimental](https://github.com/yuta-tashima/wasmup-experimental/releases/tag/v0.7.0) · [MIT License](LICENSE) · Windows / Linux / macOS
+[v0.8.0 Experimental](https://github.com/yuta-tashima/wasmup-experimental/releases/tag/v0.8.0) · [MIT License](LICENSE) · Windows / Linux / macOS
 
 After setup and activation:
 
@@ -16,7 +16,7 @@ wasmup run hello.rs
 wasmup run hello_go.go
 ```
 
-![WASMUP terminal demo: six languages and a multi-file AssemblyScript project](docs/wasmup-demo.gif)
+![WASMUP v0.8.0 terminal demo: C, Rust and Go in one project](docs/wasmup-demo.gif)
 
 *Replay of actual Windows x64 commands after setup. Build paths are shortened,
 compiler chatter is omitted, and timing is compressed for readability.*
@@ -33,7 +33,7 @@ Start with a Hello World example, or try a small project. Go requires TinyGo
 and is not supported on native Windows ARM64. Cargo and Go module support
 is currently limited to projects without external dependencies.
 
-[Quick start](#quick-start) · [Project builds](#project-builds) · [Zig setup](#zig-new-in-v060) · [AssemblyScript setup](#assemblyscript-new-in-v070) · [Supported hosts](#supported-experimental-hosts) · [Limitations](#advanced-and-recovery)
+[Quick start](#quick-start) · [Project builds](#project-builds) · [Polyglot projects](#polyglot-projects-new-in-v080) · [Zig setup](#zig-new-in-v060) · [AssemblyScript setup](#assemblyscript-new-in-v070) · [Supported hosts](#supported-experimental-hosts) · [Limitations](#advanced-and-recovery)
 
 ## Quick start
 
@@ -127,6 +127,37 @@ packages with no external dependencies. Optional CMake/Ninja integration
 uses explicit existing executable paths; the mixed C/C++ sample was qualified
 on Ubuntu x64 only. See [project builds](PROJECT-BUILDS.md) for setup,
 commands and trust limits.
+
+## Polyglot projects (new in v0.8.0)
+
+After normal C/C++/Rust/Go setup and activation, try the three-language
+sample:
+
+~~~sh
+wasmup build-project examples/project-polyglot/wasmup-polyglot.json
+wasmup run-project examples/project-polyglot/wasmup-polyglot.json
+wasmup run-project examples/project-polyglot/wasmup-polyglot.json -- reject
+~~~
+
+The Go (TinyGo) command calls a C arithmetic function and a Rust validation
+function, each compiled into its own core Wasm module. Expected output:
+`accepted: 19 + 23 = 42` (exit 0), or
+`rejected: 19 + -23 = -4` (exit 2).
+The manifest specifies explicit scalar i32 interfaces, and the compiler
+outputs are checked for matching signatures before Wasmtime preloads the
+libraries. Build-only does not execute the guest. The current MVP supports
+exactly one C library, one Rust library and one Go command, with one
+export per library; no shared memory, strings or arbitrary dependency graph.
+This is core Wasm module linking, not the Component Model or WIT.
+See [the full project contract](PROJECT-BUILDS.md#polyglot-projects-v080-experimental)
+and the standalone [WASMUP Polyglot Example](https://github.com/yuta-tashima/wasmup-polyglot-example).
+
+Qualification: Windows x64 native tests passed 9/9 and the full development
+regression passed 173 tests with 8 skips and zero failures. The four native
+Linux/macOS CI hosts each passed 58 tests (232 total), including all 9
+polyglot tests, with no failures or skips. Native Windows ARM64 cannot run
+this TinyGo-based sample. The public source snapshot was independently
+tested on Windows x64 but has not itself passed hosted native CI.
 
 ## Zig (new in v0.6.0)
 

@@ -1,0 +1,87 @@
+name: Polyglot native qualification (manual)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x64
+          - runner: macos-15
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+          architecture: ${{ matrix.arch }}
+      # Hosted Windows runners are elevated and intentionally not used for
+      # the standard-user AssemblyScript/Zig installer qualification.
+      - name: Qualify six languages and polyglot projects (POSIX)
+        shell: bash
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          test "$(id -u)" != 0
+          cd "$(pwd -P)"
+          test "$(node -p process.arch)" = "$EXPECTED_ARCH"
+          native_host="$(node -p "process.platform + '/' + process.arch")"
+          node_bin="$(node -p 'require("fs").realpathSync(process.execPath)')"
+          npm_cli="$(node -p 'require("fs").realpathSync(process.argv[1])' "$(command -v npm)")"
+          test "$(basename "$node_bin")" = node
+          test "$(basename "$npm_cli")" = npm-cli.js
+          test "$("$node_bin" -p process.execPath)" = "$node_bin"
+          export PATH="$(dirname "$node_bin"):$PATH"
+          test ! -e .sandbox && test ! -L .sandbox
+          plan="$(python -B install-assemblyscript.py --plan)"
+          printf '%s\n' "$plan"
+          node -e 'const p=JSON.parse(process.argv[1]); if(p.host!==process.argv[2]||!p.readOnly||p.packages.length!==3)process.exit(1)' "$plan" "$native_host"
+          test ! -e .sandbox && test ! -L .sandbox
+          python -B -m unittest -q test_install_assemblyscript test_install_zig test_install_tinygo
+          test ! -e .sandbox && test ! -L .sandbox
+          python -B install-assemblyscript.py --install --node "$node_bin" --npm-cli "$npm_cli"
+          as_runs=(.sandbox/assemblyscript-setup-*)
+          test "${#as_runs[@]}" = 1
+          export WASMUP_TEST_AS_ROOT="$(cd "${as_runs[0]}" && pwd -P)"
+          node -e 'const r=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); if(r.status!=="PASS"||r.host!==process.argv[2])process.exit(1)' "$WASMUP_TEST_AS_ROOT/result.json" "$native_host"
+          node setup.mjs --install
+          selections=(.sandbox/setup-*/selection.json)
+          test "${#selections[@]}" = 1
+          selection="${selections[0]}"
+          export WASMUP_TEST_TOOLCHAIN_ROOT="$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).toolchainRoot' "$selection")"
+          export WASMUP_TEST_RUST_ROOT="$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).rustRoot' "$selection")"
+          export WASMUP_TEST_TINYGO_ROOT="$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).tinygoRoot' "$selection")"
+          test -d "$WASMUP_TEST_TOOLCHAIN_ROOT" && test -d "$WASMUP_TEST_RUST_ROOT" && test -d "$WASMUP_TEST_TINYGO_ROOT"
+          python -B install-zig.py --install
+          zig_runs=(.sandbox/zig-setup-*)
+          test "${#zig_runs[@]}" = 1
+          export WASMUP_TEST_ZIG_ROOT="$(cd "${zig_runs[0]}" && pwd -P)"
+          node -e 'const r=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); if(r.status!=="PASS"||r.host!==process.argv[2])process.exit(1)' "$WASMUP_TEST_ZIG_ROOT/result.json" "$native_host"
+          opts=(--toolchain-root "$WASMUP_TEST_TOOLCHAIN_ROOT" --rust-root "$WASMUP_TEST_RUST_ROOT" --tinygo-root "$WASMUP_TEST_TINYGO_ROOT" --zig-root "$WASMUP_TEST_ZIG_ROOT" --as-root "$WASMUP_TEST_AS_ROOT")
+          node cli.mjs "${opts[@]}" doctor
+          output="$(node cli.mjs "${opts[@]}" run hello_as.ts)"
+          printf '%s\n' "$output"
+          grep -Fx 'Hello from AssemblyScript WASMUP' <<<"$output"
+          output="$(node cli.mjs "${opts[@]}" run-project examples/project-as/wasmup-as.json)"
+          printf '%s\n' "$output"
+          grep -Fx 'Hello from a WASMUP AssemblyScript project' <<<"$output"
+          # Avoid competing cold compiler caches on the slower hosted Intel Mac.
+          # Keep the existing individual command timeouts and all assertions.
+          concurrency=4
+          if [[ "$native_host" == darwin/x64 ]]; then concurrency=1; fi
+          node --test --test-concurrency="$concurrency" assemblyscript-single-file.test.mjs assemblyscript-single-file.integration.test.mjs assemblyscript-project.test.mjs assemblyscript-project.integration.test.mjs zig-single-file.test.mjs zig-single-file.integration.test.mjs zig-project.test.mjs zig-project.integration.test.mjs project-build.test.mjs cargo-project.test.mjs tinygo-project.test.mjs project-build.integration.test.mjs
+          # Run the polyglot suite separately to limit competing cold caches.
+          node --test --test-concurrency=1 polyglot-project.test.mjs polyglot-project.integration.test.mjs

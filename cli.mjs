@@ -14,6 +14,7 @@ import { buildZig, checkZigVersion, withZig } from './zig-single-file.mjs';
 import { buildZigProject, readZigProject } from './zig-project.mjs';
 import { buildAssemblyScript, checkAssemblyScriptVersion, withAssemblyScript } from './assemblyscript-single-file.mjs';
 import { buildAssemblyScriptProject, checkAssemblyScriptProjectWorkspace, readAssemblyScriptProject } from './assemblyscript-project.mjs';
+import { buildPolyglotProject, polyglotManifestName, polyglotTools, readPolyglotProject, runPolyglotProject } from './polyglot-project.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const sdk = join(root, '.toolchains', 'wasi-sdk', 'wasi-sdk-34.0-x86_64-windows');
@@ -102,8 +103,14 @@ export function main(args) {
     catch (error) { console.error('User setup failed: ' + error.message); return 2; }
   }
   let selected, rustRoot, tinygoRoot, zigRoot, asRoot;
+  let guestArgs = [];
   const positional = [];
   for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--' && positional.length === 2 &&
+        positional[0] === 'run-project' && basename(positional[1]) === polyglotManifestName) {
+      guestArgs = args.slice(i + 1);
+      break;
+    }
     if (args[i] === '--as-root') {
       if (asRoot || !args[i + 1] || args[i + 1].startsWith('--')) { console.error('--as-root requires one directory'); return 2; }
       asRoot = args[++i]; continue;
@@ -156,9 +163,9 @@ export function main(args) {
     }
     catch (error) { console.error('Invalid --zig-root: ' + error.message); return 2; }
   }
-  return execute(positional, selected);
+  return execute(positional, selected, guestArgs);
 }
-function execute(args, selected) {
+function execute(args, selected, guestArgs) {
   const [action, input] = args;
   if (action === 'build-cmake' || action === 'run-cmake') {
     if (args.length !== 3 || !input || !args[2]) {
@@ -173,14 +180,15 @@ function execute(args, selected) {
   }
   if (action === 'build-project' || action === 'run-project') {
     if (args.length !== 2 || !input) {
-      console.error('Usage: wasmup (--toolchain-root <install-run-directory> | --selection-file <selection.json>) [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--zig-root <zig-run>] [--as-root <assemblyscript-run>] ' + action + ' <wasmup.json|Cargo.toml|go.mod|build.zig|wasmup-as.json>');
+      console.error('Usage: wasmup (--toolchain-root <install-run-directory> | --selection-file <selection.json>) [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--zig-root <zig-run>] [--as-root <assemblyscript-run>] ' + action + ' <wasmup.json|Cargo.toml|go.mod|build.zig|wasmup-as.json|wasmup-polyglot.json>' +
+        (action === 'run-project' ? '\nFor wasmup-polyglot.json only: append -- <guest args>' : ''));
       return 2;
     }
     if (!selected) {
       console.error(action + ' requires an existing C/C++ toolchain selected with --toolchain-root or --selection-file');
       return 2;
     }
-    return executeProject(action, input, selected);
+    return executeProject(action, input, selected, guestArgs);
   }
   if (action === 'doctor') {
     let missing = false;
@@ -211,7 +219,7 @@ function execute(args, selected) {
     return ['linux-x64', 'linux-arm64', 'macos-arm64', 'macos-x64','windows-arm64'].includes(selected?.platform) && missing ? 3 : 0;
   }
   if (!['build', 'run'].includes(action) || !input) {
-    console.error('Usage: wasmup [--toolchain-root <install-run-directory> | --selection-file <selection.json>] [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--zig-root <zig-run>] doctor | build <file.c|file.cpp|file.rs|file.go|file.zig> | run <source-file|file.wasm>\nWith a selected toolchain: --as-root <assemblyscript-run> doctor | build <file.ts> | run <file.ts> | build-project <wasmup-as.json> | run-project <wasmup-as.json>\nWith a selected toolchain: build-project <wasmup.json|Cargo.toml|go.mod|build.zig> | run-project <wasmup.json|Cargo.toml|go.mod|build.zig>\nWith a selected toolchain and WASMUP_CMAKE/WASMUP_NINJA: build-cmake <CMakeLists.txt> <target> | run-cmake <CMakeLists.txt> <target>\nOpt-in setup: node cli.mjs setup-user <successful-run> [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--user-directory <fresh-absolute-directory>]');
+    console.error('Usage: wasmup [--toolchain-root <install-run-directory> | --selection-file <selection.json>] [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--zig-root <zig-run>] doctor | build <file.c|file.cpp|file.rs|file.go|file.zig> | run <source-file|file.wasm>\nWith a selected toolchain: --as-root <assemblyscript-run> doctor | build <file.ts> | run <file.ts> | build-project <wasmup-as.json> | run-project <wasmup-as.json>\nWith a selected toolchain: build-project <wasmup.json|Cargo.toml|go.mod|build.zig> | run-project <wasmup.json|Cargo.toml|go.mod|build.zig>\nWith selected C/C++, Rust and TinyGo toolchains: build-project <wasmup-polyglot.json> | run-project <wasmup-polyglot.json> [-- <guest args>]\nWith a selected toolchain and WASMUP_CMAKE/WASMUP_NINJA: build-cmake <CMakeLists.txt> <target> | run-cmake <CMakeLists.txt> <target>\nOpt-in setup: node cli.mjs setup-user <successful-run> [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--user-directory <fresh-absolute-directory>]');
     return 2;
   }
   const file = resolve(input);
@@ -260,11 +268,12 @@ function executeCmake(action, input, target, selected) {
   }
   return finishSelectedBuild(moduleFile, action === 'run-cmake', selected);
 }
-function executeProject(action, input, selected) {
+function executeProject(action, input, selected, guestArgs) {
   const manifest = basename(resolve(input));
+  if (manifest === polyglotManifestName) return executePolyglotProject(action, input, selected, guestArgs);
   if (manifest === 'wasmup-as.json') return executeAssemblyScriptProject(action, input, selected);
   if (!['wasmup.json', 'Cargo.toml', 'go.mod', 'build.zig'].includes(manifest)) {
-    console.error('Invalid project manifest: Expected a file named wasmup.json, Cargo.toml, go.mod, build.zig or wasmup-as.json');
+    console.error('Invalid project manifest: Expected a file named wasmup.json, Cargo.toml, go.mod, build.zig, wasmup-as.json or wasmup-polyglot.json');
     return 2;
   }
   const zig = manifest === 'build.zig';
@@ -305,6 +314,23 @@ function executeProject(action, input, selected) {
     return 1;
   }
   return finishSelectedBuild(moduleFile, action === 'run-project', selected, { env, label: zig ? 'Zig' : 'Project' });
+}
+function executePolyglotProject(action, input, selected, guestArgs) {
+  let project, tools;
+  try { project = readPolyglotProject(input); }
+  catch (error) { console.error('Invalid project manifest: ' + error.message); return 2; }
+  try { tools = polyglotTools(project, selected); }
+  catch (error) { console.error('Invalid polyglot selection: ' + error.message); return 2; }
+  let build;
+  try { build = buildPolyglotProject(project, selected, tools); }
+  catch (error) { console.error('Polyglot build failed: ' + error.message); return 1; }
+  for (const { module, file } of build.libraries) {
+    console.log('Built library ' + module + ': ' + join(build.workspace, file));
+  }
+  console.log('Built command: ' + join(build.workspace, build.command));
+  if (action === 'build-project') return 0;
+  try { return runPolyglotProject(build, tools.runtime, guestArgs); }
+  catch (error) { console.error('Polyglot run failed: ' + error.message); return 1; }
 }
 function executeZig(action, file, selected) {
   if (!selected?.zig) {

@@ -139,13 +139,86 @@ transforms and external dependencies are unsupported. The compiler resolves
 imports with the caller's filesystem and network permissions. WASMUP does
 not enforce the dependency graph or sandbox compilation. [AssemblyScript setup and project contract](AS-SETUP.md#build-and-run-a-trusted-project)
 
+## Polyglot projects (v0.8.0 experimental)
+
+Select successful host-matching C/C++, Rust, and TinyGo receipts. The C/C++
+receipt provides Clang, the linker, Wasmtime, and the build workspace. A
+combined selection file can specify all three roots using `toolchainRoot`,
+`rustRoot`, and `tinygoRoot`. Native TinyGo is unavailable on Windows ARM64.
+Native Windows x64 tests verified the three-module build and Wasmtime linking.
+
+```sh
+node cli.mjs --toolchain-root "<existing-install-run>" --rust-root "<existing-rust-run>" --tinygo-root "<existing-tinygo-run>" build-project examples/project-polyglot/wasmup-polyglot.json
+node cli.mjs --selection-file "<combined-selection.json>" run-project examples/project-polyglot/wasmup-polyglot.json
+node cli.mjs --selection-file "<combined-selection.json>" run-project examples/project-polyglot/wasmup-polyglot.json -- reject
+```
+
+The example builds a TinyGo WASI Preview 1 command that calls a freestanding
+C function and a `no_std` Rust function. It prints `accepted: 19 + 23 = 42` and
+exits 0 by default. The `reject` argument produces `rejected: 19 + -23 = -4`
+and exit 2. Only polyglot `run-project` accepts guest arguments after `--`.
+
+```json
+{
+  "version": 1,
+  "cModule": "arithmetic",
+  "cSource": "arithmetic.c",
+  "cExport": { "name": "add_i32", "params": ["i32", "i32"], "results": ["i32"] },
+  "rustModule": "validation",
+  "rustSource": "validation.rs",
+  "rustExport": { "name": "validate_total", "params": ["i32"], "results": ["i32"] },
+  "commandModule": "command",
+  "goMod": "command/go.mod",
+  "goSource": "command/main.go"
+}
+```
+
+- Use the exact filename `wasmup-polyglot.json`, numeric version 1, and all the
+  fields shown. Unknown or duplicate keys are invalid at every level.
+- Module names start with an ASCII letter or digit and use only ASCII letters,
+  digits, hyphens, and underscores. They must be unique ignoring case, avoid
+  Windows device names, and avoid `wasi` and prefixes `wasi_` and `wasi-`
+  regardless of case. Names are case-sensitive in the Wasm import contract.
+- Use existing regular files with exact spelling. Manifest source paths are
+  relative to the manifest directory, use `/` separators, and allow no empty
+  segments, `.`, `..`, symlinks, junctions, or hard links. C and Rust need one
+  self-contained lowercase `.c` and `.rs` file each. The Go files must be
+  named `go.mod` and `main.go` in the same directory.
+- The Go module uses one `module` and one `go` directive and can import
+  TinyGo-supported standard library packages. `go.sum`, `go.work`,
+  `go.work.sum`, and `vendor` beside `go.mod` are rejected. The build stages
+  only the four listed source files. Use trusted source and installed tools.
+- Each library specifies one exported function using a C/Rust identifier
+  other than `_start` or `_initialize`. The parameter list contains only
+  `i32`, and the result list is empty or contains one `i32`. The command's
+  two non-WASI imports must match the module names, export names, and
+  signatures exactly. Both libraries must have zero imports and may also
+  export their own memory. The command must export `_start` with no parameters
+  or results, and any `wasi_snapshot_preview1` imports must be functions.
+
+WASMUP uses fixed compiler flags and fresh per-build TinyGo caches with
+module downloads disabled. It checks the compiled signatures before printing
+the paths to all three artifacts. `build-project` ends there.
+`run-project` starts the selected Wasmtime with both libraries preloaded and
+returns the guest's status. An invalid manifest or toolchain selection exits
+2 before a build directory is created. Compilation, contract validation, and
+launcher errors exit 1. The interface uses core Wasm preloading and passes
+scalar values only.
+
 ## Build output
 
-Each `build-project` or `run-project` invocation uses a fresh `<existing-install-run>/workspace/project-*/` directory. Clang writes `<name>.wasm`, TinyGo and AssemblyScript write `main.wasm`, Cargo writes `target/wasm32-wasip1/debug/<name>.wasm`, and Zig installs `install/bin/wasmup.wasm` under that directory. The CLI validates the WebAssembly before printing `Built: <path>`. `run-project` builds a fresh artifact and executes it with the selected Wasmtime. Previous artifacts are retained, and failed builds may leave their own directory for inspection.
+Each `build-project` or `run-project` invocation uses a fresh `<existing-install-run>/workspace/project-*/` directory. Clang writes `<name>.wasm`, TinyGo and AssemblyScript write `main.wasm`, Cargo writes `target/wasm32-wasip1/debug/<name>.wasm`, and Zig installs `install/bin/wasmup.wasm` under that directory. Polyglot builds use a `project-polyglot-*` directory outside the source project with one `<module>.wasm` file for each of the three modules. The CLI validates the WebAssembly before printing the build summary. `run-project` builds fresh artifacts and executes the command with the selected Wasmtime. Previous artifacts are retained, and failed builds may leave their own directory for inspection.
 
 The existing `build` and `run` commands continue to accept individual source files or, for `run`, a Wasm module.
 
 ## Tests
+
+Run `node --test polyglot-project.test.mjs` for offline polyglot tests. For
+the native integration test, set `WASMUP_TEST_TOOLCHAIN_ROOT`,
+`WASMUP_TEST_RUST_ROOT`, and `WASMUP_TEST_TINYGO_ROOT` to existing successful
+host-matching receipts and run `node --test polyglot-project.integration.test.mjs`.
+The test skips if any variable is absent and fails if an explicit receipt
+cannot be used.
 
 Run `node --test assemblyscript-project.test.mjs` for offline AssemblyScript project tests. For the native integration test, set `WASMUP_TEST_TOOLCHAIN_ROOT` and `WASMUP_TEST_AS_ROOT` to successful host-matching runs and launch `node --test assemblyscript-project.integration.test.mjs` with the installer-recorded Node.
 

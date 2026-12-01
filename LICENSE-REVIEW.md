@@ -114,3 +114,9 @@ redistribution. The terminal demo is a replay of actual command output.
 ## v0.7.0 scope
 
 AssemblyScript installer, exact npm lockfile, adapter and examples are source-only. The three upstream npm packages are downloaded by the user, not redistributed. Separate component review is required for binary redistribution.
+
+## v0.8.0 scope
+
+The polyglot adapter, manifest and example contain source only. No compiled
+Wasm modules or upstream binaries are distributed. The same separate
+component review requirement applies to any binary distribution.
