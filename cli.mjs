@@ -4,7 +4,7 @@ import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, readdirSync } from 'node:fs';
 import { detect as detectAdapter } from './adapters.mjs';
-import { buildProject, readProjectManifest } from './project-build.mjs';
+import { buildProject, projectToolEnv, readProjectManifest } from './project-build.mjs';
 import { buildCargoProject, readCargoProject } from './cargo-project.mjs';
 import { buildTinyGoProject, readTinyGoProject } from './tinygo-project.mjs';
 import { buildCmakeProject, readCmakeProject, readCmakeTools } from './cmake-project.mjs';
@@ -82,6 +82,43 @@ export function commandAvailable(name, selected) {
       !opt.error && opt.status===0 && opt.stdout.startsWith('wasm-opt version '+t.binaryenVersion+' ');
   }
   return name!=='rustc' || !selected?.rust || r.stdout.startsWith('rustc '+selected.rust.version+' ');
+}
+
+// Easy Setup resolves and validates its checkout-local selection before calling
+// this entry point. Its accepted inputs are a subset of the legacy CLI.
+export function runBasicCli(args, selected, { spawn = spawnSync, expectedOutput } = {}) {
+  const [action, input] = args;
+  if (action === 'doctor' && args.length === 1) {
+    const tools = ['clang', 'clang++', 'wasmtime'].map(name => [name, executable(name, selected)]);
+    const clang = executable('clang', selected);
+    tools.push(['wasm-ld', join(dirname(clang), 'wasm-ld' + extname(clang))]);
+    const available = tools.map(([name, path]) => {
+      const probe = spawn(path, ['--version'], { encoding: 'utf8', shell: false, timeout: 15000, env: projectToolEnv('PATH') });
+      const detail = probe.error?.message ?? probe.signal ?? ('exit ' + probe.status);
+      console.log(name + ': ' + (probe.status === 0 ? 'available' : 'unavailable (' + detail + ')') + ' at ' + path);
+      return probe.status === 0;
+    });
+    console.log('Rust, TinyGo, Zig and AssemblyScript: unselected');
+    return available.every(Boolean) ? 0 : 3;
+  }
+  const project = action === 'build-project' || action === 'run-project';
+  const run = action === 'run' || action === 'run-project';
+  if (args.length !== 2 || !input || (project ? basename(input) !== 'wasmup.json' :
+      !['build', 'run'].includes(action) || !['.c', '.cpp', ...(run ? ['.wasm'] : [])].includes(extname(input).toLowerCase()))) {
+    console.error('Use doctor, build <file.c|file.cpp>, run <file.c|file.cpp|file.wasm>, or build-project/run-project <wasmup.json>.');
+    return 2;
+  }
+  const file = resolve(input);
+  if (!existsSync(file)) { console.error('Input not found: ' + file); return 2; }
+  if (run && extname(file).toLowerCase() === '.wasm' && !project) {
+    return runSelectedModule(file, selected, { spawn, env: projectToolEnv(), label: 'Wasm' });
+  }
+  if (project) return executeProject(action, file, selected, [], { spawn, env: projectToolEnv() });
+  const source = { name: basename(file, extname(file)), sources: [file], includeDirs: [] };
+  let moduleFile;
+  try { moduleFile = buildProject(source, selected, executable(detect(file, selected).compiler, selected), spawn); }
+  catch (error) { console.error('C/C++ build failed: ' + error.message); return 1; }
+  return finishSelectedBuild(moduleFile, run, selected, { spawn, env: projectToolEnv(), expectedOutput, label: 'C/C++' });
 }
 // A successful --version probe alone does not establish WASI target readiness.
 export function rustTargetAvailable(selected, probe = spawnSync, readDir = readdirSync) {
@@ -268,7 +305,7 @@ function executeCmake(action, input, target, selected) {
   }
   return finishSelectedBuild(moduleFile, action === 'run-cmake', selected);
 }
-function executeProject(action, input, selected, guestArgs) {
+function executeProject(action, input, selected, guestArgs, { spawn = spawnSync, env } = {}) {
   const manifest = basename(resolve(input));
   if (manifest === polyglotManifestName) return executePolyglotProject(action, input, selected, guestArgs);
   if (manifest === 'wasmup-as.json') return executeAssemblyScriptProject(action, input, selected);
@@ -303,17 +340,17 @@ function executeProject(action, input, selected, guestArgs) {
     console.error('Invalid project manifest: ' + error.message);
     return 2;
   }
-  let moduleFile, env;
+  let moduleFile;
   try {
     if (zig) ({ moduleFile, env } = buildZigProject(project, selected));
     else if (go) moduleFile = buildTinyGoProject(project, selected);
     else if (rust) moduleFile = buildCargoProject(project, selected);
-    else moduleFile = buildProject(project, selected, executable(project.language === 'c' ? 'clang' : 'clang++', selected));
+    else moduleFile = buildProject(project, selected, executable(project.language === 'c' ? 'clang' : 'clang++', selected), spawn);
   } catch (error) {
     console.error('Project build failed: ' + error.message);
     return 1;
   }
-  return finishSelectedBuild(moduleFile, action === 'run-project', selected, { env, label: zig ? 'Zig' : 'Project' });
+  return finishSelectedBuild(moduleFile, action === 'run-project', selected, { spawn, env, label: zig ? 'Zig' : 'Project' });
 }
 function executePolyglotProject(action, input, selected, guestArgs) {
   let project, tools;
@@ -369,15 +406,27 @@ function executeAssemblyScript(run, selected, build) {
     return 1;
   }
 }
-function finishSelectedBuild(moduleFile, run, selected, { env, label = 'Project' } = {}) {
+function finishSelectedBuild(moduleFile, run, selected, options) {
   if (typeof moduleFile === 'number') return moduleFile;
   console.log('Built: ' + moduleFile);
   if (!run) return 0;
-  const runtime = spawnSync(executable('wasmtime', selected), ['run', '-C', 'cache=n', moduleFile], {
-    cwd: dirname(moduleFile), stdio: 'inherit', shell: false, env
+  return runSelectedModule(moduleFile, selected, options);
+}
+function runSelectedModule(moduleFile, selected, { env, label = 'Project', spawn = spawnSync, expectedOutput } = {}) {
+  const runtime = spawn(executable('wasmtime', selected), ['run', '-C', 'cache=n', moduleFile], {
+    cwd: dirname(moduleFile), stdio: expectedOutput === undefined ? 'inherit' : ['ignore', 'pipe', 'inherit'],
+    encoding: 'utf8', shell: false, env
   });
   if (runtime.error || runtime.signal) {
     console.error(label + ' run failed: ' + (runtime.error?.message ?? runtime.signal));
+  }
+  if (expectedOutput !== undefined && runtime.status === 0) {
+    const output = runtime.stdout?.trim();
+    if (output !== expectedOutput) {
+      console.error(label + ' smoke output mismatch for ' + moduleFile + ': ' + JSON.stringify(output));
+      return 1;
+    }
+    console.log(output);
   }
   return runtime.status ?? 1;
 }

@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setupUser } from './windows-user.mjs';
+import { easySetup, isEasySetup } from './easy-setup.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const sandbox = join(root, '.sandbox');
@@ -37,6 +38,7 @@ function main(args) {
   const host=hosts[process.platform+'/'+process.arch];
   if (!host) throw new Error('Unsupported setup host');
   const [command,base,cInstaller,rustInstaller,cPrefix,plan,install]=host;
+  if (isEasySetup(args)) return easySetup(args, root, { installerName: cInstaller, runPrefix: cPrefix, plan, install });
   const coreOnly=process.platform==='win32' && process.arch==='arm64';
   if (coreOnly && args[0]==='--install') {
     console.log('Windows ARM64: native TinyGo unavailable; use --install-core for C/C++/Rust.');
@@ -55,8 +57,8 @@ function main(args) {
   if (process.platform !== 'win32' && process.getuid() === 0) throw new Error('Run as a standard user, not root');
   let c,rust,go;
   if (args.length===1 && ['--install','--install-core'].includes(args[0])) {
-    // Check the additional Python dependency before starting downloads.
-    if (args[0]==='--install') invoke(python,[...pythonArgs,join(root,'install-tinygo.py'),'--plan']);
+    // Check TinyGo's local prerequisites before starting downloads.
+    if (args[0]==='--install') invoke(python,[...pythonArgs,join(root,'install-tinygo.py'),process.platform==='win32'?'--preflight':'--plan']);
     const beforeC=runs(cPrefix);
     invoke(command,[...base,join(root,cInstaller),install]);
     c=fresh(beforeC,cPrefix);
@@ -71,7 +73,7 @@ function main(args) {
   } else if ([3,4].includes(args.length) && args[0]==='--select') {
     c=resolve(args[1]); rust=resolve(args[2]);
     if (args.length===4) go=resolve(args[3]);
-  } else throw new Error('Usage: node setup.mjs [--plan | --plan-core | --install | --install-core | --select <c-run> <rust-run> [tinygo-run]]');
+  } else throw new Error('Usage: node setup.mjs [--plan | --plan-core | --install | --install-core | --select <c-run> <rust-run> [tinygo-run]]\nFor Easy Setup: node setup.mjs --check. See EASY-SETUP.md for installation and CLI commands.');
   // No selection is written until the combined native smoke actually passes.
   const destination=join(sandbox,'setup-'+randomUUID());
   if (go) {
@@ -83,5 +85,5 @@ function main(args) {
   console.log('SETUP PASS: '+destination);
   console.log('After activation: wasmup run '+(go?'hello_go.go':'hello.rs'));
 }
-try { main(process.argv.slice(2)); }
+try { process.exitCode = main(process.argv.slice(2)) ?? 0; }
 catch(e) { console.error('Setup failed: '+e.message); process.exitCode=1; }

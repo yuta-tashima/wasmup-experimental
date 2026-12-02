@@ -2,7 +2,7 @@ import { readFileSync, statSync, lstatSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
 // result.json is a local installer receipt, not a signature over installed files.
-export function sandboxToolchain(directory) {
+export function sandboxToolchain(directory, { requireCpp = false } = {}) {
   const root = resolve(directory);
   const report = JSON.parse(readFileSync(join(root, 'result.json'), 'utf8').replace(/^\uFEFF/, ''));
   const linux = ['linux-x64','linux-arm64'].includes(report.platform);
@@ -24,7 +24,7 @@ export function sandboxToolchain(directory) {
   if (report.status !== 'PASS' || typeof report.run !== 'string' || resolve(report.run) !== root ||
       JSON.stringify(report.output) !== JSON.stringify(['Hello from WASMUP']) ||
       (report.cppOutput !== undefined && JSON.stringify(report.cppOutput) !== JSON.stringify(['Hello from C++ WASMUP'])) ||
-      ((mac || windowsArm) && JSON.stringify(report.cppOutput) !== JSON.stringify(['Hello from C++ WASMUP'])) ||
+      ((requireCpp || mac || windowsArm) && JSON.stringify(report.cppOutput) !== JSON.stringify(['Hello from C++ WASMUP'])) ||
       !Array.isArray(report.assets) || report.assets.length !== pins.assets.length ||
       !pins.assets.every(pin => report.assets.filter(asset => asset.archive === pin.archive &&
         asset.sha256 === pin.sha256 && Number.isInteger(asset.entries) && asset.entries > 0).length === 1)) {

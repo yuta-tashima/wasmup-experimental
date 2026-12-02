@@ -40,11 +40,72 @@ def copy_bounded(source, target, limit):
         target.write(chunk)
     return total
 
+def windows_curl_path():
+    import ctypes
+
+    directory = ctypes.create_unicode_buffer(32768)
+    length = ctypes.windll.kernel32.GetSystemDirectoryW(directory, len(directory))
+    if not 0 < length < len(directory):
+        raise ValueError("TinyGo download prerequisite: cannot locate Windows System32")
+    return Path(directory.value) / "curl.exe"
+
+def require_windows_curl():
+    curl = windows_curl_path()
+    message = f"TinyGo download prerequisite: make the inbox Schannel curl.exe available at {curl}"
+    try:
+        version = subprocess.run(
+            [str(curl), "--disable", "--version"], stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, shell=False, timeout=10, check=True,
+        )
+    except (OSError, subprocess.SubprocessError):
+        raise ValueError(message) from None
+    if b"Schannel" not in version.stdout.partition(b"\n")[0].split():
+        raise ValueError(message)
+
+def download_windows(asset, file):
+    stage = f"HTTPS download failed for {asset['archive']}"
+    command = [
+        str(windows_curl_path()), "--disable", "--silent", "--fail", "--globoff",
+        "--proto", "=https", "--proto-redir", "=https", "--location", "--max-redirs", "5",
+        "--connect-timeout", "30", "--max-time", "180", "--max-filesize", str(LIMIT),
+        "--output", "-", "--url", asset["url"],
+    ]
+    try:
+        # Discard raw curl diagnostics, which can include proxy or signed redirect URLs.
+        with file.open("xb") as out, subprocess.Popen(
+            command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, shell=False,
+        ) as process:
+            try:
+                copy_bounded(process.stdout, out, LIMIT)
+                status = process.wait(timeout=10)
+            finally:
+                if process.poll() is None:
+                    process.kill()
+                    process.wait()
+    except FileExistsError:
+        raise FileExistsError(f"{stage}: destination already exists") from None
+    except OSError as error:
+        raise ValueError(f"{stage}: {error.strerror or type(error).__name__}") from None
+    except subprocess.TimeoutExpired:
+        raise ValueError(f"{stage}: System32 curl.exe did not exit after closing stdout") from None
+    except ValueError as error:
+        raise ValueError(f"{stage}: {error}") from None
+    if status:
+        reason = {
+            1: "unsupported protocol or option", 22: "HTTP error", 28: "transfer timed out",
+            35: "TLS connection error", 47: "redirect limit exceeded",
+            60: "certificate verification failed", 63: "size limit exceeded",
+        }.get(status, "transfer failed")
+        raise ValueError(f"{stage}: System32 curl.exe exit {status} ({reason})")
+
 def download(asset, file):
     if not asset["url"].startswith("https://"):
         raise ValueError("HTTPS required")
-    with urllib.request.build_opener(HTTPSOnly()).open(asset["url"], timeout=180) as response, file.open("xb") as out:
-        copy_bounded(response, out, LIMIT)
+    if os.name == "nt":
+        download_windows(asset, file)
+    else:
+        with urllib.request.build_opener(HTTPSOnly()).open(asset["url"], timeout=180) as response, file.open("xb") as out:
+            copy_bounded(response, out, LIMIT)
     with file.open("rb") as stream:
         if hashlib.file_digest(stream, "sha256").hexdigest() != asset["sha256"]:
             raise ValueError("SHA256 mismatch: " + asset["archive"])
@@ -136,6 +197,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     modes=parser.add_mutually_exclusive_group()
     modes.add_argument("--plan",action="store_true")
+    modes.add_argument("--preflight",action="store_true",help="plan plus local download prerequisite check")
     modes.add_argument("--install",action="store_true")
     args=parser.parse_args()
     host=HOSTS.get((platform.system(),platform.machine()))
@@ -146,6 +208,8 @@ def main():
     if plan["host"]!=host:
         raise ValueError("Node and Python host mismatch")
     print(json.dumps(plan,indent=2),flush=True)
+    if os.name == "nt" and (args.preflight or args.install):
+        require_windows_curl()
     if not args.install:
         return
     if os.name!="nt" and os.getuid()==0:

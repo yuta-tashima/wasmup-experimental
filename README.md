@@ -6,27 +6,29 @@ Build and run C, C++, Rust, Go (via TinyGo), Zig and AssemblyScript programs wit
 workflow for WASI Preview 1. Spend less time assembling toolchains and more
 time writing code. Now combine C, Rust and Go in one linked WASI application.
 
-[v0.8.0 Experimental](https://github.com/yuta-tashima/wasmup-experimental/releases/tag/v0.8.0) · [MIT License](LICENSE) · Windows / Linux / macOS
+[v0.9.0 Experimental](https://github.com/yuta-tashima/wasmup-experimental/releases/tag/v0.9.0) · [MIT License](LICENSE) · Windows / Linux / macOS
 
-After setup and activation:
+From a trusted checkout with the prerequisites installed:
 
 ```sh
-wasmup run hello.c
-wasmup run hello.rs
-wasmup run hello_go.go
+node setup.mjs --install-c-cpp
+node setup.mjs doctor
+node setup.mjs run hello.c
 ```
 
-![WASMUP v0.8.0 terminal demo: C, Rust and Go in one project](docs/wasmup-demo.gif)
+![WASMUP v0.9.0 Easy Setup: install, verify, run and reuse](docs/wasmup-demo.gif)
 
-*Replay of actual Windows x64 commands after setup. Build paths are shortened,
-compiler chatter is omitted, and timing is compressed for readability.*
+*Replay of actual Windows x64 commands from a fresh checkout, without Python
+on PATH or shell activation. Output is excerpted, paths shortened and timing
+compressed for readability.*
 
 ## Why WASMUP?
 
+- **Easy Setup:** C/C++ in three commands, no activation needed.
 - **One setup workflow** for C, C++, Rust and Go; optional pinned Zig and AssemblyScript setup.
 - **Verified downloads:** pinned versions and recorded SHA-256 or SHA-512 integrity hashes.
 - **One CLI:** build or run individual source files and small multi-file projects.
-- **No permanent PATH or shell profile changes:** activate only for your session.
+- **No permanent PATH or shell profile changes:** basic setup works without activation; full setup activates only for your session.
 - **Keep your previous builds:** selected builds retain their artifacts.
 
 Start with a Hello World example, or try a small project. Go requires TinyGo
@@ -36,6 +38,37 @@ is currently limited to projects without external dependencies.
 [Quick start](#quick-start) · [Project builds](#project-builds) · [Polyglot projects](#polyglot-projects-new-in-v080) · [Zig setup](#zig-new-in-v060) · [AssemblyScript setup](#assemblyscript-new-in-v070) · [Supported hosts](#supported-experimental-hosts) · [Limitations](#advanced-and-recovery)
 
 ## Quick start
+
+### C/C++ Easy Setup (new in v0.9.0)
+
+Use native Node.js 22+ and a trusted, writable checkout as a standard user.
+Windows requires inbox PowerShell 5.1, curl.exe and tar.exe; no Python is
+needed for C/C++ Easy Setup. Linux and macOS require native Python 3.12+
+with ssl, gzip, lzma, zlib and hashlib. See [Easy Setup](EASY-SETUP.md)
+for complete prerequisites, offline checks and recovery.
+
+```sh
+git clone https://github.com/yuta-tashima/wasmup-experimental.git
+cd wasmup-experimental
+node setup.mjs --install-c-cpp
+node setup.mjs doctor
+node setup.mjs run hello.c
+```
+
+Optional read-only readiness check: `node setup.mjs --check`.
+Repeat the same commands in a new shell without activation. Running the
+install command again reuses one valid ready selection; multiple selections
+require an explicit choice. The installer retains existing files and verifies
+pinned downloads before use. Windows x64 fresh-checkout testing completed
+C/C++ setup in about 130 seconds (machine/network dependent); reinstall
+reused the selection in under one second. Clean OS testing remains open. Native development qualification passed on
+Windows x64, Linux x64/ARM64 and macOS Intel/Apple Silicon. Easy Setup on
+Windows ARM64 is unqualified. The four POSIX CI hosts each passed 66 Node
+and 30 Python tests with zero failures or skips. This separate public source
+snapshot passed offline tests and a native Windows x64 Easy Setup install;
+its own hosted native CI has not been run.
+
+### Full C/C++/Rust/Go setup
 
 Use a trusted, ordinary user-owned checkout with native Node.js and the host
 prerequisites below. Do not run as administrator/root. Several GiB of disk
@@ -52,6 +85,8 @@ node setup.mjs --install
 
 On native Windows ARM64, use `node setup.mjs --install-core` instead.
 TinyGo has no native ARM64 Windows release; Go is not supported there.
+On Windows x64, full setup requires Python 3.12+ with py launcher and inbox
+Schannel curl for verified TinyGo HTTPS downloads.
 
 Plan does not install anything. Install downloads the pinned WASI SDK 34,
 Wasmtime 50.0.1, Rustup 1.29.2 and Rust 1.99.1 with wasm32-wasip1, TinyGo 0.44.0, Go 1.27.4 and Binaryen 133.
@@ -111,6 +146,9 @@ persistent PATH or profile edits. Existing commands and selections are never
 replaced. Keep the checkout and the retained runs in place.
 
 ## Project builds
+
+For C/C++ Easy Setup, use `node setup.mjs run-project` with a C/C++ manifest;
+see [Easy Setup](EASY-SETUP.md).
 
 After activating a successful setup, try the included samples:
 

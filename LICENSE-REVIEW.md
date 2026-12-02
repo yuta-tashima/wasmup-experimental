@@ -120,3 +120,8 @@ AssemblyScript installer, exact npm lockfile, adapter and examples are source-on
 The polyglot adapter, manifest and example contain source only. No compiled
 Wasm modules or upstream binaries are distributed. The same separate
 component review requirement applies to any binary distribution.
+
+## v0.9.0 scope
+
+Easy Setup and Windows TinyGo HTTPS changes are source-only. The existing
+Windows inbox curl is invoked at install time, not redistributed.
