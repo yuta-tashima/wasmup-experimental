@@ -15,6 +15,7 @@ import { buildZigProject, readZigProject } from './zig-project.mjs';
 import { buildAssemblyScript, checkAssemblyScriptVersion, withAssemblyScript } from './assemblyscript-single-file.mjs';
 import { buildAssemblyScriptProject, checkAssemblyScriptProjectWorkspace, readAssemblyScriptProject } from './assemblyscript-project.mjs';
 import { buildPolyglotProject, polyglotManifestName, polyglotTools, readPolyglotProject, runPolyglotProject } from './polyglot-project.mjs';
+import { runSelectedWasi } from './runtime.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const sdk = join(root, '.toolchains', 'wasi-sdk', 'wasi-sdk-34.0-x86_64-windows');
@@ -413,10 +414,10 @@ function finishSelectedBuild(moduleFile, run, selected, options) {
   return runSelectedModule(moduleFile, selected, options);
 }
 function runSelectedModule(moduleFile, selected, { env, label = 'Project', spawn = spawnSync, expectedOutput } = {}) {
-  const runtime = spawn(executable('wasmtime', selected), ['run', '-C', 'cache=n', moduleFile], {
+  const runtime = runSelectedWasi(executable('wasmtime', selected), [moduleFile], {
     cwd: dirname(moduleFile), stdio: expectedOutput === undefined ? 'inherit' : ['ignore', 'pipe', 'inherit'],
-    encoding: 'utf8', shell: false, env
-  });
+    env,
+  }, spawn);
   if (runtime.error || runtime.signal) {
     console.error(label + ' run failed: ' + (runtime.error?.message ?? runtime.signal));
   }

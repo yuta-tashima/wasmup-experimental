@@ -52,7 +52,7 @@ x64 and macOS 15 arm64 CI (run 46322544674): 56 Node tests passed, 1 skipped,
 activation succeeded on all three. This is evidence for separate installers,
 not the later one-command install path. The latter requires fresh CI.
 
-For the v0.5.0 development workflow, see [offline TinyGo module builds](PROJECT-BUILDS.md#offline-tinygo-module-builds-v050-development).
+For offline TinyGo module builds, see the [project build guide](PROJECT-BUILDS.md).
 Consumer machines, external dependencies, and WASI Preview 2/3 remain
 unqualified. Use only trusted input and tools. Source-only publication requires
 a separate review of notices, data and exact candidate files.

@@ -7,6 +7,7 @@ import { isPortableArtifactName, literalProjectPathParts, projectToolEnv, projec
 import { selectedTinyGoEnv } from './sandbox-toolchain.mjs';
 import { readTinyGoProject } from './tinygo-project.mjs';
 import { readWasmSignatures } from './wasm-signatures.mjs';
+import { runSelectedWasi } from './runtime.mjs';
 
 export const polyglotManifestName = 'wasmup-polyglot.json';
 const manifestFields = ['version', 'cModule', 'cSource', 'cExport', 'rustModule', 'rustSource', 'rustExport',
@@ -238,9 +239,9 @@ export function buildPolyglotProject(project, selected, tools, spawn = spawnSync
 
 export function runPolyglotProject(build, runtime, guestArgs, spawn = spawnSync) {
   const preloads = build.libraries.flatMap(({ module, file }) => ['--preload', module + '=' + file]);
-  const result = spawn(runtime, ['run', '-C', 'cache=n', ...preloads, '--', build.command, ...guestArgs], {
-    cwd: build.workspace, env: build.env, shell: false, stdio: 'inherit',
-  });
+  const result = runSelectedWasi(runtime, [...preloads, '--', build.command, ...guestArgs], {
+    cwd: build.workspace, env: build.env, stdio: 'inherit',
+  }, spawn);
   if (result.error) throw result.error;
   if (result.signal) throw new Error('Wasmtime terminated by ' + result.signal);
   if (result.status === null) throw new Error('Wasmtime exited without a status');

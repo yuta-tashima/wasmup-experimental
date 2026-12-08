@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
-import { runBasicCli } from './cli.mjs';
+import { main as runCli, runBasicCli } from './cli.mjs';
 import { checkInstaller, checkSession, ordinaryAncestors, ordinaryPath, privateDirectory, samePath } from './easy-setup-host.mjs';
 import { parseProjectManifest } from './project-build.mjs';
 import { sandboxToolchain } from './sandbox-toolchain.mjs';
@@ -13,12 +13,21 @@ const fileName = 'selection.json';
 const markerName = 'ready';
 const selectionFields = new Set(['version', 'toolchainRoot']);
 const actions = ['doctor', 'build', 'run', 'build-project', 'run-project'];
+const languages = new Map([
+  ['rust', ['--rust-root', 'hello.rs', 'RUST-SETUP.md']],
+  ['tinygo', ['--tinygo-root', 'hello_go.go', 'TINYGO-SETUP.md']],
+  ['zig', ['--zig-root', 'hello.zig', 'ZIG-SETUP.md']],
+  ['assemblyscript', ['--as-root', 'hello_as.ts', 'AS-SETUP.md']],
+]);
+const languageNames = [...languages.keys()].join('|');
+const withUsage = '--with <' + languageNames + '> <run-or-result.json>';
+const installLanguageUsage = '--install-language <' + languageNames + '> (assemblyscript requires --npm-cli <absolute-npm-cli.js>)';
 const examples = [['hello.c', 'Hello from WASMUP'], ['hello_cpp.cpp', 'Hello from C++ WASMUP']];
 const quote = value => "'" + value.replaceAll("'", windows ? "''" : "'\"'\"'") + "'";
 const stat = path => lstatSync(path, { throwIfNoEntry: false });
 
 export function isEasySetup(args) {
-  return ['--check', '--install-c-cpp', '--select-c-cpp', '--selection-file', ...actions].includes(args[0]);
+  return ['--check', '--install-c-cpp', '--select-c-cpp', '--install-language', '--selection-file', '--with', ...actions].includes(args[0]);
 }
 
 function atStage(stage, action) {
@@ -94,6 +103,33 @@ function cliSetup(root) { return 'node ' + quote(join(root, 'setup.mjs')); }
 
 function choice(root, file) { return cliSetup(root) + ' --selection-file ' + quote(file); }
 
+function receiptRoot(input) {
+  const path = resolve(input);
+  return basename(path) === 'result.json' ? dirname(path) : path;
+}
+
+function installOptional(root, language, npmCli, launcher, rustInstaller, install, spawn) {
+  const [, example, guide] = languages.get(language);
+  const [executable, base] = windows && language !== 'rust' ? ['py', ['-3.12', '-B']] : launcher;
+  const installer = join(root, language === 'rust' ? rustInstaller : 'install-' + language + '.py');
+  const args = [...base, installer, language === 'rust' ? install : '--install'];
+  if (language === 'assemblyscript') {
+    args.unshift('-I');
+    args.push('--node', process.execPath, '--npm-cli', npmCli);
+  }
+  const result = spawn(executable, args, { cwd: root, stdio: 'inherit', shell: false });
+  if (result.error || result.status !== 0) {
+    throw new Error(executable + ' failed running ' + installer + ': ' +
+      (result.error?.message ?? result.signal ?? ('exit ' + result.status)) + '. See ' + guide + ' for prerequisites and retained runs.');
+  }
+  console.log('Pass the printed Retained run path after the installer reports PASS.');
+  const setupCommand = language === 'assemblyscript'
+    ? (windows ? '& ' : '') + quote(process.execPath) + ' ' + quote(join(root, 'setup.mjs'))
+    : cliSetup(root);
+  console.log(setupCommand + ' --with ' + language + ' ' + quote('<retained-run>') + ' run ' + quote(join(root, example)));
+  return 0;
+}
+
 function showSelection(root, file, run) {
   console.log('Ready selection: ' + file);
   console.log('Selected receipt: ' + join(run, 'result.json'));
@@ -144,10 +180,28 @@ function publish(root, sandbox, run, spawn) {
   return 0;
 }
 
-export function easySetup(args, root, { installerName, runPrefix, plan, install }, spawn = spawnSync) {
+export function easySetup(args, root, { installerName, rustInstaller, runPrefix, plan, install }, spawn = spawnSync) {
   const explicit = args[0] === '--selection-file' ? args[1] : undefined;
-  const command = args[0] === '--selection-file' ? args.slice(2) : args;
-  const [action, input] = command;
+  let command = args[0] === '--selection-file' ? args.slice(2) : args;
+  let optional;
+  if (command[0] === '--with') {
+    const [, language, receipt, action] = command;
+    if (!languages.has(language) || !receipt?.trim() || receipt.startsWith('--') || !actions.includes(action)) {
+      throw new Error('Usage: node setup.mjs [--selection-file <selection.json>] ' + withUsage + ' doctor/build/run/build-project/run-project');
+    }
+    optional = { language, receipt };
+    command = command.slice(3);
+  }
+  const [action, input, npmFlag, npmCli] = command;
+  const installLanguage = action === '--install-language' && args[0] === action;
+  if (installLanguage && (!languages.has(input) || (input === 'assemblyscript'
+    ? args.length !== 4 || npmFlag !== '--npm-cli' || !isAbsolute(npmCli)
+    : args.length !== 2))) {
+    throw new Error('Usage: node setup.mjs ' + installLanguageUsage);
+  }
+  if ((optional?.language === 'tinygo' || (installLanguage && input === 'tinygo')) && windows && process.arch === 'arm64') {
+    throw new Error('Native TinyGo is unavailable on Windows ARM64');
+  }
   const installRequested = action === '--install-c-cpp';
   const selectRequested = action === '--select-c-cpp';
   const checkRequested = action === '--check';
@@ -155,8 +209,11 @@ export function easySetup(args, root, { installerName, runPrefix, plan, install 
       ((installRequested || checkRequested || action === 'doctor') && command.length !== 1) ||
       ((selectRequested || (actions.includes(action) && action !== 'doctor')) && (command.length !== 2 || !input?.trim())) ||
       (selectRequested && input.startsWith('--')) ||
-      !(installRequested || selectRequested || checkRequested || actions.includes(action))) {
-    throw new Error('Usage: node setup.mjs --check | --select-c-cpp <successful-run-or-result.json> | [--selection-file <selection.json>] --install-c-cpp | [--selection-file <selection.json>] doctor/build/run/build-project/run-project');
+      !(installRequested || selectRequested || checkRequested || installLanguage || actions.includes(action))) {
+    throw new Error('Usage: node setup.mjs --check | --select-c-cpp <successful-run-or-result.json>\n' +
+      '       node setup.mjs [--selection-file <selection.json>] --install-c-cpp\n' +
+      '       node setup.mjs [--selection-file <selection.json>] [' + withUsage + '] doctor/build/run/build-project/run-project\n' +
+      '       node setup.mjs ' + installLanguageUsage);
   }
   const sandbox = join(root, '.sandbox');
   const installer = join(root, installerName);
@@ -167,6 +224,7 @@ export function easySetup(args, root, { installerName, runPrefix, plan, install 
     if (existing) privateDirectory(sandbox);
     return existing;
   });
+  if (installLanguage) return atStage('Install ' + input, () => installOptional(root, input, npmCli, launcher, rustInstaller, install, spawn));
   const preflight = () => atStage('C/C++ install preflight', () => {
     checkInstaller(root, existing ? sandbox : root, launcher, installer, plan, spawn);
     console.log('Selection destination: ' + join(sandbox, prefix + '<unique>', fileName));
@@ -179,8 +237,7 @@ export function easySetup(args, root, { installerName, runPrefix, plan, install 
   }
   const recover = '\nUse ' + cliSetup(root) + ' --select-c-cpp <successful-run-or-result.json> to recover from an explicitly chosen PASS receipt.';
   if (selectRequested) {
-    const path = resolve(input);
-    const run = basename(path) === 'result.json' ? dirname(path) : path;
+    const run = receiptRoot(input);
     return atStage('Select C/C++ (retained paths ' + run + ' and ' + sandbox + ')', () => {
       try { return publish(root, sandbox, run, spawn); }
       catch (error) { throw new Error(error.message + recover, { cause: error }); }
@@ -194,7 +251,8 @@ export function easySetup(args, root, { installerName, runPrefix, plan, install 
     const { ready, partial } = selections;
     if (partial.length) console.log('Incomplete selections retained:\n  ' + partial.join('\n  '));
     if (ready.length > 1) {
-      const suffix = ' ' + action + (input === undefined ? '' : ' ' + quote(input));
+      const withOption = optional ? ' --with ' + optional.language + ' ' + quote(optional.receipt) : '';
+      const suffix = withOption + ' ' + action + (input === undefined ? '' : ' ' + quote(input));
       throw new Error('Multiple ready selections. Choose an explicit selection:\n  ' + ready.map(path => choice(root, path) + suffix).join('\n  ') + recover);
     }
     if (!ready.length && !installRequested) throw new Error('Run ' + cliSetup(root) + ' --install-c-cpp for C/C++ first.' + recover);
@@ -205,6 +263,10 @@ export function easySetup(args, root, { installerName, runPrefix, plan, install 
       try { return readSelection(sandbox, file); }
       catch (error) { throw new Error(error.message + recover, { cause: error }); }
     });
+    if (optional) {
+      const [option] = languages.get(optional.language);
+      return runCli(['--toolchain-root', selected.root, option, receiptRoot(optional.receipt), ...command]);
+    }
     if (!installRequested && action !== 'doctor') return runBasicCli(command, selected, { spawn });
     console.log('Selected receipt: ' + join(selected.root, 'result.json'));
     const status = runBasicCli(['doctor'], selected, { spawn });

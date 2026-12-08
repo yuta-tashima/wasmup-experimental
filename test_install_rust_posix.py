@@ -3,6 +3,7 @@ import contextlib
 import hashlib
 import importlib.util
 import io
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -32,7 +33,7 @@ class InstallerTests(unittest.TestCase):
         with patch.object(sys, "argv", ["installer", "--install"]), \
                 patch.object(setup.platform, "system", return_value="Linux"), \
                 patch.object(setup.platform, "machine", return_value="x86_64"), \
-                patch.object(setup.os, "geteuid", return_value=0), \
+                patch.object(setup.os, "geteuid", return_value=0, create=True), \
                 patch.object(setup, "download") as download, \
                 contextlib.redirect_stdout(io.StringIO()):
             with self.assertRaisesRegex(ValueError, "not root"):
@@ -61,9 +62,12 @@ class InstallerTests(unittest.TestCase):
                         with self.assertRaisesRegex(ValueError, "SHA256 mismatch"):
                             setup.download("https://example.invalid/test", dest, expected)
 
-    def test_reject_redirect_and_unsafe_directories(self):
+    def test_reject_non_https_redirect(self):
         with self.assertRaisesRegex(ValueError, "Non-HTTPS"):
             setup.HTTPSOnly().redirect_request(None, None, 302, "", {}, "http://example.invalid")
+
+    @unittest.skipUnless(os.name == "posix", "requires POSIX directory modes and symlinks")
+    def test_reject_unsafe_directories(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "ordinary"
             path.mkdir(mode=0o700)

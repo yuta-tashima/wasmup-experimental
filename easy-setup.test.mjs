@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { easySetup } from './easy-setup.mjs';
+import { easySetup, isEasySetup } from './easy-setup.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const windows = process.platform === 'win32';
@@ -15,7 +15,8 @@ const pinFile = 'official-pins' + (platform ? '-' + platform : '') + '.json';
 const pins = JSON.parse(readFileSync(join(root, 'scripts', pinFile), 'utf8'));
 const runPrefix = windows ? 'c-hello-' : mac ? 'macos-c-hello-' : 'linux-c-hello-';
 const host = { installerName: windows ? 'install.ps1' : mac ? 'install-macos.py' : 'install-linux.py', runPrefix,
-  plan: windows ? '-Plan' : '--plan', install: windows ? '-Install' : '--install' };
+  plan: windows ? '-Plan' : '--plan', install: windows ? '-Install' : '--install',
+  rustInstaller: windows ? 'install-rust.ps1' : 'install-rust-posix.py' };
 const posixRoot = !windows && process.getuid() === 0;
 const suffix = windows ? '.exe' : '';
 const exe = name => name + suffix;
@@ -183,8 +184,13 @@ test('install selects only one fresh receipt, repeat uses it, and interrupted ru
   assert.throws(() => interrupted.run('--install-c-cpp'), /Host installer: Expected exactly one new[\s\S]*concurrent[\s\S]*--select-c-cpp/);
   assert.deepEqual(readyFiles(target), []);
   const chosen = join(target, runPrefix + 'first');
-  const badSmoke = mockHost(retry, (file, args) => {
-    if (basename(file) === exe('wasmtime') && args[0] === 'run') return { status: 0, stdout: 'wrong hello' };
+  const badSmoke = mockHost(retry, (file, args, options) => {
+    if (basename(file) === exe('wasmtime') && args[0] === 'run') {
+      assert.deepEqual(args, ['run', '-C', 'cache=n', args[3]]);
+      assert.equal(options.cwd, dirname(args[3]));
+      assert.deepEqual(options.stdio, ['ignore', 'pipe', 'inherit']);
+      return { status: 0, stdout: 'wrong hello' };
+    }
   });
   assert.throws(() => badSmoke.run('--select-c-cpp', chosen), /Selected CLI smoke.*exited with 1/);
   assert.deepEqual(readyFiles(target), []);
@@ -220,8 +226,25 @@ test('Easy Setup dispatches through the selected CLI with literal paths and nati
   assert.ok(compile[1].includes(source));
   assert.equal(compile[2].shell, false);
   const guest = api.calls.find(([file, args]) => basename(file) === exe('wasmtime') && args[0] === 'run');
-  assert.deepEqual(guest[1].slice(0, 3), ['run', '-C', 'cache=n']);
+  assert.deepEqual(guest[1], ['run', '-C', 'cache=n', guest[1][3]]);
+  assert.equal(guest[2].cwd, dirname(guest[1][3]));
+  assert.equal(guest[2].stdio, 'inherit');
+  assert.equal(guest[2].shell, false);
+  assert.ok(Object.keys(guest[2].env).every(key => ['SYSTEMROOT', 'WINDIR'].includes(key.toUpperCase())));
   assert.equal(api.run('run', guest[1][3]), 37);
+  for (const failure of [{ error: new Error('launch sentinel'), status: null }, { signal: 'SIGTERM', status: null }]) {
+    const runner = mockHost(checkout, (file, args) => {
+      if (basename(file) === exe('wasmtime') && args[0] === 'run') return failure;
+    });
+    const errors = [];
+    const log = t.mock.method(console, 'error', message => errors.push(message));
+    try {
+      assert.equal(runner.run('run', guest[1][3]), 1);
+      assert.deepEqual(errors, ['Wasm run failed: ' + (failure.error?.message ?? failure.signal)]);
+    } finally {
+      log.mock.restore();
+    }
+  }
   assert.throws(() => api.run('run', source, '--rust-root'), /Usage/);
   assert.equal(api.run('run-project', join(checkout, 'Cargo.toml')), 2);
   const failed = mockHost(checkout, (file, args) => {
@@ -229,6 +252,109 @@ test('Easy Setup dispatches through the selected CLI with literal paths and nati
   });
   assert.equal(failed.run('run', source), 9);
   assert.ok(!failed.calls.some(([file, args]) => basename(file) === exe('wasmtime') && args[0] === 'run'));
+});
+
+test('Easy Setup uses one explicit optional receipt through the existing CLI selectors', { skip: posixRoot }, t => {
+  const checkout = fixture(t);
+  const sandbox = join(checkout, '.sandbox');
+  const core = receipt(sandbox, 'optional');
+  const input = join(checkout, 'missing source.go');
+  const optionalRun = join(sandbox, 'explicit optional run');
+  const resultFile = join(optionalRun, 'result.json');
+  const api = mockHost(checkout);
+  assert.equal(isEasySetup(['--with', 'rust', resultFile, 'doctor']), true);
+  assert.throws(() => api.run('--with', 'unknown', optionalRun, 'doctor'), /Usage/);
+  assert.throws(() => api.run('--with', 'rust', optionalRun, '--install-c-cpp'), /Usage/);
+  assert.throws(() => api.run('--with', 'rust', resultFile, 'doctor'), /--select-c-cpp/);
+  assert.deepEqual(readdirSync(join(core, 'workspace')), []);
+  assert.equal(api.run('--select-c-cpp', core), 0);
+
+  const [selection] = readyFiles(sandbox);
+  const before = readFileSync(selection);
+  const errors = [];
+  t.mock.method(console, 'error', message => errors.push(message));
+  const selectors = { rust: 'rust', tinygo: 'tinygo', zig: 'zig', assemblyscript: 'as' };
+  const tinyGoSupported = !windows || process.arch !== 'arm64';
+  for (const [language, option] of Object.entries(selectors)) {
+    if (language === 'tinygo' && !tinyGoSupported) {
+      assert.throws(() => api.run('--with', language, resultFile, 'doctor'), /unavailable on Windows ARM64/);
+      continue;
+    }
+    for (const path of [optionalRun, resultFile]) {
+      assert.equal(api.run('--selection-file', selection, '--with', language, path, 'doctor'), 2);
+      assert.ok(errors.at(-1).startsWith('Invalid --' + option + '-root: '), errors.at(-1));
+    }
+  }
+
+  if (tinyGoSupported) {
+    const pins = JSON.parse(readFileSync(join(root, 'scripts', 'official-pins-tinygo.json')));
+    const host = process.platform + '/' + process.arch;
+    for (const tool of ['go/go/bin/go', 'tinygo/tinygo/bin/tinygo', 'binaryen/binaryen-version_133/bin/wasm-opt']) {
+      const file = join(optionalRun, 'tools', exe(tool));
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, '');
+    }
+    const report = { status: 'PASS', host, run: optionalRun, versions: { tinygo: pins.tinygo, go: pins.go, binaryen: pins.binaryen },
+      smoke: 'compiled WASM; runtime not tested by installer', assets: pins.hosts[host].map(asset => ({ ...asset, entries: 1 })) };
+    writeFileSync(resultFile, JSON.stringify(report), { flag: 'wx' });
+    assert.equal(api.run('--with', 'tinygo', resultFile, 'run', input), 2);
+    assert.equal(errors.at(-1), 'Input not found: ' + input);
+  }
+  assert.deepEqual(readyFiles(sandbox), [selection]);
+  assert.deepEqual(readFileSync(selection), before);
+  assert.equal(api.run('doctor'), 0);
+  assert.equal(api.run('--select-c-cpp', core), 0);
+  assert.throws(() => api.run('--with', 'rust', resultFile, 'doctor'), /Multiple ready selections[\s\S]*--with rust .*result\.json.* doctor/);
+});
+
+test('Explicit optional installs call only the chosen standalone installer', { skip: posixRoot }, t => {
+  const checkout = fixture(t);
+  const npmCli = join(checkout, 'tools with spaces', 'npm-cli.js');
+  const before = readdirSync(checkout);
+  const installers = [];
+  const output = [];
+  t.mock.method(console, 'log', message => output.push(message));
+  let result = { status: 0 };
+  const api = mockHost(checkout, (file, args, options) => {
+    if (args.includes('-Install') || args.includes('--install')) {
+      installers.push([file, args, options]);
+      return result;
+    }
+  });
+  assert.equal(isEasySetup(['--install-language', 'rust']), true);
+  assert.throws(() => api.run('--install-language', 'assemblyscript'), /requires --npm-cli/);
+  assert.throws(() => api.run('--install-language', 'assemblyscript', '--npm-cli', 'npm-cli.js'), /requires --npm-cli/);
+  assert.throws(() => api.run('--install-language', 'rust', '--npm-cli', npmCli), /Usage/);
+  assert.throws(() => api.run('--selection-file', npmCli, '--install-language', 'rust'), /Usage/);
+  assert.deepEqual(api.calls, []);
+  assert.equal(api.run('--install-language', 'rust'), 0);
+  if (windows && process.arch === 'arm64') {
+    assert.throws(() => api.run('--install-language', 'tinygo'), /unavailable on Windows ARM64/);
+  } else {
+    assert.equal(api.run('--install-language', 'tinygo'), 0);
+  }
+  assert.equal(api.run('--install-language', 'zig'), 0);
+  assert.equal(api.run('--install-language', 'assemblyscript', '--npm-cli', npmCli), 0);
+  assert.ok(output.at(-1).includes(process.execPath.replaceAll("'", windows ? "''" : "'\"'\"'")));
+  assert.ok(output.at(-1).includes("--with assemblyscript '<retained-run>' run"));
+  const python = windows ? 'py' : 'python3';
+  const pyArgs = windows ? ['-3.12', '-B'] : ['-B'];
+  const expected = [
+    [windows ? 'powershell.exe' : 'python3', [
+      ...(windows ? ['-NoProfile', '-NonInteractive', '-File'] : ['-B']),
+      join(checkout, host.rustInstaller), host.install,
+    ]],
+    ...(windows && process.arch === 'arm64' ? [] : [[python, [...pyArgs, join(checkout, 'install-tinygo.py'), '--install']]]),
+    [python, [...pyArgs, join(checkout, 'install-zig.py'), '--install']],
+    [python, ['-I', ...pyArgs, join(checkout, 'install-assemblyscript.py'), '--install', '--node', process.execPath, '--npm-cli', npmCli]],
+  ];
+  assert.deepEqual(installers.map(([file, args, options]) => {
+    assert.deepEqual(options, { cwd: checkout, stdio: 'inherit', shell: false });
+    return [basename(file), args];
+  }), expected);
+  result = { status: null, error: new Error('EPERM sentinel') };
+  assert.throws(() => api.run('--install-language', 'zig'), /Install zig:.*EPERM sentinel.*ZIG-SETUP\.md/);
+  assert.deepEqual(readdirSync(checkout), before);
 });
 
 const pinned = process.env.WASMUP_EASY_SETUP_TEST_RECEIPT;

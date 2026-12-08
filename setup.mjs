@@ -38,7 +38,7 @@ function main(args) {
   const host=hosts[process.platform+'/'+process.arch];
   if (!host) throw new Error('Unsupported setup host');
   const [command,base,cInstaller,rustInstaller,cPrefix,plan,install]=host;
-  if (isEasySetup(args)) return easySetup(args, root, { installerName: cInstaller, runPrefix: cPrefix, plan, install });
+  if (isEasySetup(args)) return easySetup(args, root, { installerName: cInstaller, rustInstaller, runPrefix: cPrefix, plan, install });
   const coreOnly=process.platform==='win32' && process.arch==='arm64';
   if (coreOnly && args[0]==='--install') {
     console.log('Windows ARM64: native TinyGo unavailable; use --install-core for C/C++/Rust.');
@@ -73,7 +73,7 @@ function main(args) {
   } else if ([3,4].includes(args.length) && args[0]==='--select') {
     c=resolve(args[1]); rust=resolve(args[2]);
     if (args.length===4) go=resolve(args[3]);
-  } else throw new Error('Usage: node setup.mjs [--plan | --plan-core | --install | --install-core | --select <c-run> <rust-run> [tinygo-run]]\nFor Easy Setup: node setup.mjs --check. See EASY-SETUP.md for installation and CLI commands.');
+  } else throw new Error('Usage: node setup.mjs [--plan | --plan-core | --install | --install-core | --select <c-run> <rust-run> [tinygo-run]]\nFor Easy Setup, see EASY-SETUP.md for C/C++ and optional-language commands.');
   // No selection is written until the combined native smoke actually passes.
   const destination=join(sandbox,'setup-'+randomUUID());
   if (go) {

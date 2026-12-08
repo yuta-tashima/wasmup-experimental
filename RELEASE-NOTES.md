@@ -1,0 +1,88 @@
+# WASMUP v1.0.0-rc.1
+
+WASMUP builds and runs WebAssembly commands for WASI Preview 1. This
+source-only candidate adds a checkout-local Node.js runtime API and
+per-command selection of optional language tools in Easy Setup.
+
+## What's new
+
+- Import `runWasiModule` from `runtime.mjs` to run an existing command using
+  an absolute path to a trusted Wasmtime executable. The synchronous API
+  passes literal guest arguments and returns the exit status, signal,
+  output and process error. It supports inherited streams and captured
+  text or binary I/O. [Runtime API](RUNTIME-API.md)
+- Supply an independently trusted SHA-256 pin to verify the module and
+  execute a temporary snapshot of those bytes. Optional controls cover
+  fuel, linear memory, guest and host deadlines, captured output and a
+  restricted WASI capability profile. [Execution controls](RUNTIME-API.md#optional-execution-controls)
+- Start with a ready C/C++ selection, then use
+  `node setup.mjs --with <language> <run-or-result.json> <command>`. The four
+  choices are `rust`, `tinygo`, `zig` and `assemblyscript`.
+  `--install-language` explicitly runs the chosen pinned installer.
+  [Optional language setup](EASY-SETUP.md#optional-languages)
+
+## Installation and migration from v0.9 Experimental
+
+Use a trusted source checkout and a native standard-user shell with
+Node.js 22 or 24. Run `node setup.mjs --check` for prerequisites,
+`node setup.mjs --install-c-cpp` to opt into installation, then
+`node setup.mjs doctor` and `node setup.mjs run hello.c`. Windows C/C++
+uses the inbox tools without Python. Linux and macOS C/C++ require native
+Python 3.12+ with TLS and archive support. Installation fetches pinned
+tools from their upstream sources. [Installation and offline reuse](EASY-SETUP.md)
+
+The C/C++ short commands, explicit legacy CLI selectors, full/core setup
+and shell activation remain available. Keep existing trusted tool runs in
+place. In a new checkout, run
+`node setup.mjs --select-c-cpp "<retained-run>/result.json"` to establish a
+local selection. Receipts contain absolute paths. For Rust, TinyGo, Zig
+or AssemblyScript, provide the existing optional receipt with each
+`--with` command. AssemblyScript requires the exact Node path and
+version in its receipt. Use the existing combined selection or explicit
+legacy selectors for polyglot projects. [Project commands](PROJECT-BUILDS.md)
+
+The runtime API is a relative ESM file import from the source tree.
+API options do not become CLI flags. Apps switching from a CLI
+subprocess should handle the returned process error, signal and nonzero
+exit status, and request inherited stdio if they need interactive I/O.
+Guests that inspect `argv[0]` may see the snapshot name `module.wasm`
+when a pin is supplied.
+
+## Platforms and verification
+
+| Native host | Available C/C++ setup path | Observed evidence and candidate limits |
+| --- | --- | --- |
+| Windows x64 | Easy Setup and standalone PowerShell | v0.9 passed fresh-checkout C/C++ Easy Setup without Python on PATH. During v1.0 development, all six language Hello builds and runs passed using existing tools, including pinned, controlled runtime API runs with captured and inherited I/O. The v1.0 standard-user Easy Setup and new optional commands still require native verification. |
+| Windows ARM64 | Native C/C++ and Rust core paths are pinned | v1.0 native qualification remains open. Native TinyGo is unavailable. Zig and AssemblyScript remain unqualified on this host. |
+| GNU/Linux x64 and ARM64 | Native Python installer and Easy Setup | v0.9 development CI exercised both native architectures. v1.0 runtime, CLI and setup qualification remains open. The pinned builds target GNU/Linux. musl and a general distribution/ABI support floor are unverified. |
+| macOS Intel and Apple Silicon | Native Python installer and Easy Setup | v0.9 development CI exercised both native architectures. v1.0 runtime, CLI and setup qualification remains open. Use native tools and a native shell on Apple Silicon. |
+
+Independent Windows x64 source-candidate verification (Node.js 24.19.0,
+Wasmtime 50.0.1, existing pinned tools): 211 Node.js tests, 203 passed,
+0 failed, 8 skipped; 36 Python unittest test methods, 35 passed,
+0 failed, 1 skipped. The six-language native Hello verifier passed all
+27 checks during development. The full selected post-fix regression
+passed. This is a prerelease, not a general platform qualification.
+
+The remaining gates include standard-user native Easy Setup and new
+optional-language commands, fresh installs, clean consumer hosts,
+native CMake/Ninja, excluded legacy source smokes, other native hosts,
+and public CI. Earlier hosted results describe the versions and hosts
+tested at the time. See the language guides for prerequisites.
+
+## Limits
+
+Use trusted tools, source, projects and receipts. Receipt selection uses
+installation-time evidence and does not continuously rehash installed
+executables. A module pin checks byte identity against the supplied digest.
+The restricted profile configures Wasmtime guest capabilities. Host
+isolation, native process integrity and process-tree termination remain
+the caller's responsibility. Runtime checks exercised environment and
+preopen restrictions. Network and threading restrictions were configured
+without native behavioral probes. The supported guest interface is WASI
+Preview 1 commands.
+
+The source snapshot preserves the MIT license and third-party notices.
+Toolchain archives come directly from upstream, and generated Wasm stays
+with the local build. Setup retains runs and build outputs.
+[Third-party notices](THIRD-PARTY-NOTICES.md)

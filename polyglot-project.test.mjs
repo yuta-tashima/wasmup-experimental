@@ -209,7 +209,7 @@ test('polyglot builds in fresh workspaces, validates before launch and keeps run
   writeFileSync(join(root, 'command', 'extra.go'), 'ignored in staged build');
   const workspace = join(base, 'workspace');
   mkdirSync(workspace);
-  const tools = { workspace, clang: 'selected-clang', linker: 'selected-ld', runtime: 'selected-wasmtime' };
+  const tools = { workspace, clang: 'selected-clang', linker: 'selected-ld', runtime: join(base, 'selected-wasmtime') };
   const selected = {
     rust: { compiler: 'selected-rustc' },
     tinygo: { compiler: 'selected-tinygo', root: base, goRoot: base, tinyRoot: base, wasmopt: 'selected-wasmopt' },
@@ -249,10 +249,16 @@ test('polyglot builds in fresh workspaces, validates before launch and keeps run
     assert.deepEqual(args, ['run', '-C', 'cache=n', '--preload', 'arithmetic=arithmetic.wasm',
       '--preload', 'validation=validation.wasm', '--', 'command.wasm', '--toolchain-root', 'reject']);
     assert.equal(options.cwd, second.workspace);
+    assert.equal(options.env, second.env);
+    assert.equal(options.stdio, 'inherit');
     assert.equal(options.shell, false);
     return { status: 2 };
   }), 2);
   assert.equal(basename(second.command), second.command);
   assert.throws(() => runPolyglotProject(second, tools.runtime, [], () => ({ signal: 'SIGTERM', status: null })),
     /Wasmtime terminated by SIGTERM/);
+  const error = new Error('spawn failed');
+  assert.throws(() => runPolyglotProject(second, tools.runtime, [], () => ({ error, status: null })), candidate => candidate === error);
+  assert.throws(() => runPolyglotProject(second, tools.runtime, [], () => ({ status: null })),
+    /Wasmtime exited without a status/);
 });

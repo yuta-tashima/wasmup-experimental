@@ -1,6 +1,6 @@
-# C/C++ Easy Setup
+# Easy Setup
 
-Easy Setup in v0.9.0 Experimental installs WASI SDK 34 and
+Easy Setup installs WASI SDK 34 and
 Wasmtime 50.0.1 for C, C++ and WASI Preview 1 modules. Use a standard-user shell
 and native Node.js in a trusted, writable checkout. The workflow runs directly
 with Node and uses a selection stored in the checkout across shell sessions.
@@ -50,7 +50,7 @@ node setup.mjs build-project examples/project-c/wasmup.json
 node setup.mjs run-project examples/project-cpp/wasmup.json
 ```
 
-`doctor` probes the selected Clang, Clang++, Wasm linker and Wasmtime and reports
+The short `doctor` command probes the selected Clang, Clang++, Wasm linker and Wasmtime and reports
 the other language toolchains as unselected. An unavailable required tool results
 in a nonzero status. Builds print and retain a new artifact path in the selected
 run's workspace each time. Compiler and Wasm guest exit codes pass through to the
@@ -86,6 +86,66 @@ Full and core installation, the optional `wasmup` shell function, and standalone
 offline archive installation are documented in the [README](README.md)
 and [C/C++ installer guide](C-HELLO.md).
 
+## Optional languages
+
+Use a ready C/C++ selection from the steps above. Pass one explicitly chosen
+optional run directory or its `result.json` per command. Replace the example
+paths with trusted retained runs for this native host.
+
+```sh
+node setup.mjs --with rust "/path/to/rust-run/result.json" run hello.rs
+node setup.mjs --with tinygo "/path/to/tinygo-run" run hello_go.go
+node setup.mjs --with zig "/path/to/zig-run" run hello.zig
+node setup.mjs --with assemblyscript "/path/to/as-run" run hello_as.ts
+```
+
+The same prefix works with `doctor`, `build`, `build-project` and
+`run-project`. Use the corresponding project manifest:
+
+| Language | Project manifest |
+| --- | --- |
+| Rust | `Cargo.toml` |
+| TinyGo | `go.mod` |
+| Zig | `build.zig` |
+| AssemblyScript | `wasmup-as.json` |
+
+For several ready C/C++ selections, put `--selection-file <selection.json>`
+before `--with`. The optional choice applies to that command alone and
+uses the CLI's existing receipt and toolchain checks. Using an existing
+receipt requires Node.js and the selected tools, and works offline with
+the build adapters' existing project constraints. AssemblyScript requires
+the exact native Node.js executable path and version recorded by its installer.
+The commands above work without shell activation. For combined selections,
+polyglot projects, and the existing session-local `wasmup` function, see
+[project builds](PROJECT-BUILDS.md) and [unified full and core setup](README.md#unified-full-and-core-setup).
+
+### Install one optional language
+
+These commands explicitly permit the existing standalone installers to
+download their pinned toolchains. Use a trusted writable checkout, a native
+standard-user shell and sufficient free space. Run only the line for the
+language you need.
+
+```sh
+node setup.mjs --install-language rust
+node setup.mjs --install-language tinygo
+node setup.mjs --install-language zig
+node setup.mjs --install-language assemblyscript --npm-cli "/absolute/path/to/npm-cli.js"
+```
+
+| Language | Prerequisites and platform limits |
+| --- | --- |
+| [Rust](RUST-SETUP.md) | On Windows, native inbox PowerShell 5.1, `curl.exe` on PATH and script execution permitted by current policy. On Linux/macOS, native `python3` (use 3.12+) with TLS support. HTTPS access to the Rust distribution server. |
+| [TinyGo](TINYGO-SETUP.md) | Native Python 3.12, plus Node.js on PATH. Windows uses `py -3.12` and inbox System32 `curl.exe` with Schannel. Linux/macOS use `python3`. HTTPS access to the pinned GitHub and Go assets. Native TinyGo is unavailable on Windows ARM64. |
+| [Zig](ZIG-SETUP.md) | Native Python 3.12 and Node.js on PATH. Windows uses `py -3.12`, Linux/macOS use `python3`. HTTPS access to `ziglang.org`. Windows ARM64 remains unqualified. |
+| [AssemblyScript](AS-SETUP.md) | Native Python 3.12 (`py -3.12` on Windows or `python3` on Linux/macOS), native Node.js >=20, and trusted existing npm >=10. Supply the absolute path to its real `npm-cli.js`. The installer uses the Node executable running setup and needs HTTPS access to the npm registry. Windows x64 has standalone installer evidence. Other native hosts remain unqualified. |
+
+When the installer reports PASS, take its printed **Retained run** path and
+pass it to `--with`. Keep the run in place. Install and selection are separate
+operations. For plans and direct installer commands, use the language guides
+above. Offline C/C++ archive installation remains available in the
+[C/C++ installer guide](C-HELLO.md).
+
 ## Verification scope
 
 The Easy Setup fixtures cover preflight, selection validation, recovery and CLI
@@ -96,9 +156,6 @@ receipt or run directory with a writable workspace, then run
 shells and creates new builds while checking that the receipt and original Hello
 modules are preserved.
 
-A fresh Windows x64 checkout passed installation and C/C++ execution without Python on PATH.
-A fresh OS was not tested. Native development CI passed on Linux x64/ARM64
-and macOS Intel/Apple Silicon (66 Node and 30 Python tests per host; no
-failures or skips). Easy Setup on Windows ARM64 remains unqualified. The
-public snapshot passed native Windows x64 Easy Setup and offline tests; its
-own hosted native CI has not been run.
+See the [candidate platform matrix](RELEASE-NOTES.md#platforms-and-verification)
+for the earlier Easy Setup evidence and the remaining native verification for
+this candidate, including standard-user use of the optional-language commands.

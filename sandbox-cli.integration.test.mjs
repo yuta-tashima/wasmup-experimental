@@ -82,7 +82,7 @@ test('real installed sandbox: doctor, source run, build, module run, repeated ou
   mkdirSync(base, { recursive: true });
   const checkout = mkdtempSync(join(base, 'selected-cli-checkout-'));
   mkdirSync(join(checkout, 'scripts'));
-  for (const name of ['cli.mjs', 'adapters.mjs', 'project-build.mjs', 'cargo-project.mjs', 'tinygo-project.mjs', 'cmake-project.mjs', 'zig-project.mjs', 'zig-single-file.mjs', 'zig-plan.mjs', 'assemblyscript-single-file.mjs', 'assemblyscript-project.mjs', 'polyglot-project.mjs', 'wasm-signatures.mjs', 'scripts/official-pins-zig.json', 'sandbox-toolchain.mjs', 'windows-user.mjs', 'scripts/official-pins.json']) {
+  for (const name of ['cli.mjs', 'adapters.mjs', 'project-build.mjs', 'cargo-project.mjs', 'tinygo-project.mjs', 'cmake-project.mjs', 'zig-project.mjs', 'zig-single-file.mjs', 'zig-plan.mjs', 'assemblyscript-single-file.mjs', 'assemblyscript-project.mjs', 'polyglot-project.mjs', 'runtime.mjs', 'wasm-signatures.mjs', 'scripts/official-pins-zig.json', 'sandbox-toolchain.mjs', 'windows-user.mjs', 'scripts/official-pins.json']) {
     copyFileSync(join(root, name), join(checkout, name));
   }
   mkdirSync(join(checkout, 'dist'));
