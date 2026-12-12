@@ -1,9 +1,13 @@
-# WASMUP v1.0.0-rc.1
+# WASMUP v1.0.0-rc.2 candidate
 
 WASMUP compiles C, C++, Rust, TinyGo, Zig and AssemblyScript to WebAssembly
 for WASI Preview 1 and runs the result with Wasmtime. The
 [release candidate notes](RELEASE-NOTES.md) describe the changes from v0.9
 Experimental, the tested platform matrix and the remaining verification.
+
+## Experimental Java preview
+
+Java source and local-JAR project builds are available as an opt-in experiment using a separate Java WASM Compiler checkout, JDK 21 and Binaryen. Generated commands run on the existing WASI runtime without a JVM or JavaScript host. Standard-library coverage is incomplete; Windows x64 only has been tested. See [Java preview](JAVA-EXPERIMENTAL.md). 
 
 ## Quick start
 
