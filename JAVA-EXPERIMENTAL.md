@@ -5,7 +5,7 @@ This experimental adapter adds Java source and project builds to the existing CL
 ## Prerequisites
 - Existing successful native C/C++ WASMUP toolchain receipt, selected with --toolchain-root or --selection-file.
 - Node.js 24 (tested 24.19.0), JDK 21 (javac and java), Binaryen 133 wasm-as, Wasmtime 50.0.1 (from the core receipt).
-- A trusted, separate Java WASM Compiler V19 source-preview checkout, prepared for v0.1.0-alpha.1. The adapter checks the expected compiler entry filename and tool versions, not the checkout's Git hash; the operator must select the intended revision. The compiler is not vendored or downloaded.
+- A trusted, separate [Java WASM Compiler v0.1.0-alpha.1](https://github.com/yuta-tashima/java-wasm-compiler-experimental/releases/tag/v0.1.0-alpha.1) checkout (V19). Clone with git clone --branch v0.1.0-alpha.1 https://github.com/yuta-tashima/java-wasm-compiler-experimental.git. The adapter checks the expected compiler entry filename and tool versions, not the checkout's Git hash; the operator must select the intended revision. The compiler is not vendored or downloaded.
 
 Set absolute local paths in the invoking process environment (PowerShell example):
 
