@@ -45,11 +45,16 @@ function locate(dir,name) {
 const [cp,cpHash,wt,wtHash]=pins[host];
 const cpName='componentize-py-v0.26.0-'+cp+'.tar.gz';
 const wtName='wasmtime-v50.0.1-'+wt;
-const cpDir=extract(fetch('https://github.com/bytecodealliance/componentize-py/releases/download/v0.26.0/'+cpName,cpName,cpHash),'compiler');
+const wheel=fetch('https://files.pythonhosted.org/packages/21/9e/0e5a4dca1b6a0c069796e93524ab1bbfe99f5a8621b66d8834620caae7ca/componentize_py-0.26.0-cp39-abi3-macosx_10_12_x86_64.whl','componentize_py-0.26.0-cp39-abi3-macosx_10_12_x86_64.whl','6465b9155d879dde3e90411e7350d0c0c7b83175aa16a143056463c45b619b7b');
+exec('python3',['-c','import platform,sys; print(sys.version,platform.machine()); assert platform.machine()=="x86_64" and sys.version_info >= (3,9)']);
+const venv=join(root,'venv');
+exec('python3',['-m','venv',venv]);
+const python=join(venv,'bin','python');
+exec(python,['-m','pip','install','--no-index','--no-deps',wheel]);
 const wtDir=extract(fetch('https://github.com/bytecodealliance/wasmtime/releases/download/v50.0.1/'+wtName,wtName,wtHash),'runtime');
 const srcDir=extract(fetch('https://static.crates.io/crates/componentize-py/componentize-py-0.26.0.crate','source.crate','36e9e7e44cb5d682e5e39a5316aa44171f43971eefb472f34d19bbeea9f5a73f'),'source');
 const suffix=process.platform==='win32'?'.exe':'';
-const compiler=locate(cpDir,'componentize-py'+suffix);
+const compiler=join(venv,'bin','componentize-py');
 const runtime=locate(wtDir,'wasmtime'+suffix);
 if(!exec(compiler,['--version']).includes('0.26.0'))throw Error('Compiler version mismatch');
 if(!exec(runtime,['--version']).includes('50.0.1'))throw Error('Runtime version mismatch');

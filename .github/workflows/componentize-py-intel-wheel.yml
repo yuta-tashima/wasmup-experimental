@@ -1,0 +1,18 @@
+name: componentize-py Intel Mac wheel qualification
+on:
+  push:
+    branches: ['ci/componentize-py-intel-wheel-20261216']
+permissions:
+  contents: read
+jobs:
+  intel:
+    runs-on: macos-15-intel
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8
+        with:
+          persist-credentials: false
+      - name: Verify pinned Intel wheel and run upstream example
+        env:
+          EXPECTED_HOST: darwin-x64
+        run: node qualify-componentize-py.mjs
