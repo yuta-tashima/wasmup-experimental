@@ -16,7 +16,6 @@ import { buildAssemblyScript, checkAssemblyScriptVersion, withAssemblyScript } f
 import { buildAssemblyScriptProject, checkAssemblyScriptProjectWorkspace, readAssemblyScriptProject } from './assemblyscript-project.mjs';
 import { buildPolyglotProject, polyglotManifestName, polyglotTools, readPolyglotProject, runPolyglotProject } from './polyglot-project.mjs';
 import { runSelectedWasi } from './runtime.mjs';
-import { javaManifestName, readJavaProject, readJavaSource, javaTools, buildJavaProject } from './java-project.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const sdk = join(root, '.toolchains', 'wasi-sdk', 'wasi-sdk-34.0-x86_64-windows');
@@ -146,7 +145,7 @@ export function main(args) {
   const positional = [];
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--' && positional.length === 2 &&
-        ((positional[0] === 'run-project' && [polyglotManifestName,javaManifestName].includes(basename(positional[1]))) || (positional[0] === 'run' && extname(positional[1]) === '.java'))) {
+        positional[0] === 'run-project' && basename(positional[1]) === polyglotManifestName) {
       guestArgs = args.slice(i + 1);
       break;
     }
@@ -219,8 +218,8 @@ function execute(args, selected, guestArgs) {
   }
   if (action === 'build-project' || action === 'run-project') {
     if (args.length !== 2 || !input) {
-      console.error('Usage: wasmup (--toolchain-root <install-run-directory> | --selection-file <selection.json>) [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--zig-root <zig-run>] [--as-root <assemblyscript-run>] ' + action + ' <wasmup.json|Cargo.toml|go.mod|build.zig|wasmup-as.json|wasmup-polyglot.json|wasmup-java.json>' +
-        (action === 'run-project' ? '\nFor wasmup-polyglot.json or wasmup-java.json: append -- <guest args>' : ''));
+      console.error('Usage: wasmup (--toolchain-root <install-run-directory> | --selection-file <selection.json>) [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--zig-root <zig-run>] [--as-root <assemblyscript-run>] ' + action + ' <wasmup.json|Cargo.toml|go.mod|build.zig|wasmup-as.json|wasmup-polyglot.json>' +
+        (action === 'run-project' ? '\nFor wasmup-polyglot.json only: append -- <guest args>' : ''));
       return 2;
     }
     if (!selected) {
@@ -258,14 +257,10 @@ function execute(args, selected, guestArgs) {
     return ['linux-x64', 'linux-arm64', 'macos-arm64', 'macos-x64','windows-arm64'].includes(selected?.platform) && missing ? 3 : 0;
   }
   if (!['build', 'run'].includes(action) || !input) {
-    console.error('Usage: wasmup [--toolchain-root <install-run-directory> | --selection-file <selection.json>] [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--zig-root <zig-run>] doctor | build <file.c|file.cpp|file.rs|file.go|file.zig> | run <source-file|file.wasm>\nWith a selected toolchain: --as-root <assemblyscript-run> doctor | build <file.ts> | run <file.ts> | build-project <wasmup-as.json> | run-project <wasmup-as.json>\nWith a selected toolchain: build-project <wasmup.json|Cargo.toml|go.mod|build.zig> | run-project <wasmup.json|Cargo.toml|go.mod|build.zig>\nWith selected C/C++, Rust and TinyGo toolchains: build-project <wasmup-polyglot.json> | run-project <wasmup-polyglot.json> [-- <guest args>]\nWith a selected toolchain and explicit Java tools (see JAVA-EXPERIMENTAL.md): build <file.java> | run <file.java> [-- <guest args>] | build-project <wasmup-java.json> | run-project <wasmup-java.json> [-- <guest args>]\nWith a selected toolchain and WASMUP_CMAKE/WASMUP_NINJA: build-cmake <CMakeLists.txt> <target> | run-cmake <CMakeLists.txt> <target>\nOpt-in setup: node cli.mjs setup-user <successful-run> [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--user-directory <fresh-absolute-directory>]');
+    console.error('Usage: wasmup [--toolchain-root <install-run-directory> | --selection-file <selection.json>] [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--zig-root <zig-run>] doctor | build <file.c|file.cpp|file.rs|file.go|file.zig> | run <source-file|file.wasm>\nWith a selected toolchain: --as-root <assemblyscript-run> doctor | build <file.ts> | run <file.ts> | build-project <wasmup-as.json> | run-project <wasmup-as.json>\nWith a selected toolchain: build-project <wasmup.json|Cargo.toml|go.mod|build.zig> | run-project <wasmup.json|Cargo.toml|go.mod|build.zig>\nWith selected C/C++, Rust and TinyGo toolchains: build-project <wasmup-polyglot.json> | run-project <wasmup-polyglot.json> [-- <guest args>]\nWith a selected toolchain and WASMUP_CMAKE/WASMUP_NINJA: build-cmake <CMakeLists.txt> <target> | run-cmake <CMakeLists.txt> <target>\nOpt-in setup: node cli.mjs setup-user <successful-run> [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--user-directory <fresh-absolute-directory>]');
     return 2;
   }
   const file = resolve(input);
-  if(extname(file)==='.java'){
-    if(args.length!==2||!selected){console.error('Java requires a selected core toolchain and exactly one .java source');return 2;}
-    return executeJava(action,file,selected,guestArgs,false);
-  }
   const assemblyScriptSource = extname(file) === '.ts';
   if (assemblyScriptSource && !selected?.assemblyScript) {
     console.error(action + ' with an AssemblyScript source requires --as-root and an existing C/C++ toolchain selection');
@@ -294,19 +289,6 @@ function execute(args, selected, guestArgs) {
   const result = build(file, selected);
   return typeof result === 'number' ? result : 0;
 }
-function executeJava(action,input,selected,guestArgs,projectMode){
-  let project,tools;
-  try{project=projectMode?readJavaProject(input):readJavaSource(input);tools=javaTools();}
-  catch(error){console.error('Invalid experimental Java input: '+error.message);return 2;}
-  let moduleFile;
-  try{moduleFile=buildJavaProject(project,selected,tools);}
-  catch(error){console.error('Experimental Java build failed: '+error.message);return 1;}
-  console.log('Built: '+moduleFile);
-  if(action==='build'||action==='build-project')return 0;
-  const result=runSelectedWasi(executable('wasmtime',selected),['--',moduleFile,...guestArgs],{cwd:dirname(moduleFile),stdio:'inherit',env:projectToolEnv()});
-  if(result.error||result.signal)console.error('Java run failed: '+(result.error?.message??result.signal));
-  return result.status??1;
-}
 function executeCmake(action, input, target, selected) {
   let project, tools;
   try {
@@ -326,11 +308,10 @@ function executeCmake(action, input, target, selected) {
 }
 function executeProject(action, input, selected, guestArgs, { spawn = spawnSync, env } = {}) {
   const manifest = basename(resolve(input));
-  if(manifest===javaManifestName)return executeJava(action,input,selected,guestArgs,true);
   if (manifest === polyglotManifestName) return executePolyglotProject(action, input, selected, guestArgs);
   if (manifest === 'wasmup-as.json') return executeAssemblyScriptProject(action, input, selected);
   if (!['wasmup.json', 'Cargo.toml', 'go.mod', 'build.zig'].includes(manifest)) {
-    console.error('Invalid project manifest: Expected a file named wasmup.json, Cargo.toml, go.mod, build.zig, wasmup-as.json, wasmup-polyglot.json or wasmup-java.json');
+    console.error('Invalid project manifest: Expected a file named wasmup.json, Cargo.toml, go.mod, build.zig, wasmup-as.json or wasmup-polyglot.json');
     return 2;
   }
   const zig = manifest === 'build.zig';

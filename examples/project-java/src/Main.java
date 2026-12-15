@@ -1,1 +1,0 @@
-package demo; public class Main { public static void main(String[] args) { System.out.println(Message.greet(args.length == 0 ? "WASMUP" : args[0])); }}

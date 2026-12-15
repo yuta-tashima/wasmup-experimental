@@ -225,7 +225,3 @@ Run `node --test assemblyscript-project.test.mjs` for offline AssemblyScript pro
 Run `node --test project-build.test.mjs cargo-project.test.mjs tinygo-project.test.mjs` for manifest and build validation. For real native tests, set `WASMUP_TEST_TOOLCHAIN_ROOT` to `toolchainRoot` from a successful host-matching `selection.json`. Set `WASMUP_TEST_RUST_ROOT` from `rustRoot` for Cargo and `WASMUP_TEST_TINYGO_ROOT` from `tinygoRoot` for TinyGo. Run `node --test project-build.integration.test.mjs`. Tests skip when a required variable is absent and fail if an explicit selection cannot be used. The native Windows ARM64 test in `windows-arm64.test.mjs` checks that both Go project commands reject a valid core selection.
 
 Run `node --test cmake-project.test.mjs` for CMake input validation and mocked configure/build coverage. For the real sample, set `WASMUP_TEST_TOOLCHAIN_ROOT`, `WASMUP_CMAKE`, and `WASMUP_NINJA`, and run `node --test cmake-project.integration.test.mjs`. The real test skips when a required variable is absent. The separate [manual Ubuntu x64 workflow](.github/workflows/cmake-smoke.yml) uses runner-provided CMake and Ninja and the existing pinned Linux installer.
-
-## Experimental Java projects
-
-Use wasmup-java.json with a selected core toolchain and explicit Java compiler tools. See [Java preview](JAVA-EXPERIMENTAL.md) for manifest, commands and limitations.

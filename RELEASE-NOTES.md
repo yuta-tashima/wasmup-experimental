@@ -1,7 +1,3 @@
-# WASMUP v1.0.0-rc.2
-
-Adds opt-in experimental Java source and local-JAR project builds targeting WASI Preview 1 with Wasm GC. See [Java preview](JAVA-EXPERIMENTAL.md) and [acceptance](JAVA-PREVIEW-ACCEPTANCE.md). Windows x64 tested. Existing runtime and automatic language installation remain unchanged. Source-only release candidate; Java remains an experimental opt-in feature.
-
 # WASMUP v1.0.0-rc.1
 
 WASMUP builds and runs WebAssembly commands for WASI Preview 1. This

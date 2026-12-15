@@ -1,1 +1,0 @@
-package demo; public class Message { public static String greet(String name) {return "Hello from Java " + name;}}
