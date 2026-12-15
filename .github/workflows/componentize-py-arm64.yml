@@ -1,0 +1,67 @@
+﻿name: componentize-py Windows ARM64 qualification (private)
+on:
+  push:
+    branches: ['ci/componentize-py-win-arm64-20261216']
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: windows-11-arm
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Native host and Rust
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString() -ne 'Arm64') { throw 'Not native Windows ARM64' }
+          rustup toolchain install stable-aarch64-pc-windows-msvc --profile minimal
+          if ($LASTEXITCODE -ne 0) { throw 'Rust install failed' }
+          rustup run stable-aarch64-pc-windows-msvc rustc -vV
+          if ($LASTEXITCODE -ne 0) { throw 'Rust probe failed' }
+      - name: Build pinned upstream crate without modification
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP 'componentize-py-qualification'
+          New-Item -ItemType Directory -Path $root | Out-Null
+          Set-Location $root
+          Invoke-WebRequest 'https://static.crates.io/crates/componentize-py/componentize-py-0.26.0.crate' -OutFile source.crate
+          if ((Get-FileHash source.crate -Algorithm SHA256).Hash.ToLowerInvariant() -ne '36e9e7e44cb5d682e5e39a5316aa44171f43971eefb472f34d19bbeea9f5a73f') { throw 'Source hash mismatch' }
+          tar -xzf source.crate
+          if ($LASTEXITCODE -ne 0) { throw 'Extract failed' }
+          rustup run stable-aarch64-pc-windows-msvc cargo install --path componentize-py-0.26.0 --locked --target aarch64-pc-windows-msvc --root (Join-Path $root 'install') --jobs 2
+          if ($LASTEXITCODE -ne 0) { throw 'Native build failed' }
+          $exe = Join-Path $root 'install/bin/componentize-py.exe'
+          $bytes = [IO.File]::ReadAllBytes($exe)
+          $pe = [BitConverter]::ToInt32($bytes,60)
+          if ([BitConverter]::ToUInt16($bytes,$pe+4) -ne 0xaa64) { throw 'Not ARM64 PE' }
+          & $exe --version
+          if ($LASTEXITCODE -ne 0) { throw 'CLI failed' }
+          Get-FileHash $exe -Algorithm SHA256
+      - name: Component build and independent Wasmtime execution
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP 'componentize-py-qualification'
+          Set-Location $root
+          Invoke-WebRequest 'https://github.com/bytecodealliance/wasmtime/releases/download/v50.0.1/wasmtime-v50.0.1-aarch64-windows.zip' -OutFile wasmtime.zip
+          if ((Get-FileHash wasmtime.zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne '2fe15ad13e1ed2f975ff530a335aa6cc8cd63548517321fc9e96ab1dec9db046') { throw 'Wasmtime hash mismatch' }
+          Expand-Archive -LiteralPath wasmtime.zip -DestinationPath wasmtime
+          $runtime = (Get-ChildItem -LiteralPath wasmtime -Filter wasmtime.exe -File -Recurse | Select-Object -First 1).FullName
+          & $runtime --version
+          if ($LASTEXITCODE -ne 0) { throw 'Wasmtime failed' }
+          $exe = Join-Path $root 'install/bin/componentize-py.exe'
+          $source = Join-Path $root 'componentize-py-0.26.0'
+          Set-Location (Join-Path $source 'examples/cli')
+          & $exe -d ../../wit -w wasi:cli/command@0.2.0 componentize app -o cli.wasm
+          if ($LASTEXITCODE -ne 0) { throw 'Component build failed' }
+          $independent = Join-Path $root 'independent'
+          New-Item -ItemType Directory -Path $independent | Out-Null
+          Copy-Item -LiteralPath cli.wasm -Destination $independent
+          Set-Location $independent
+          $result = & $runtime run cli.wasm
+          if ($LASTEXITCODE -ne 0 -or (($result -join "`n").Trim() -ne 'Hello, world!')) { throw "Unexpected result: $result" }
+          Get-Item cli.wasm | Select-Object Name,Length
+          Get-FileHash cli.wasm -Algorithm SHA256
+          Write-Output "ARM64_COMPONENT_QUALIFICATION_PASS: $result"
+
