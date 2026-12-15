@@ -1,0 +1,33 @@
+name: componentize-py official binary qualification
+on:
+  push:
+    branches: ['ci/componentize-py-official-20261216']
+permissions:
+  contents: read
+jobs:
+  native:
+    name: ${{ matrix.host }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2025
+            host: win32-x64
+          - runner: ubuntu-24.04
+            host: linux-x64
+          - runner: ubuntu-24.04-arm
+            host: linux-arm64
+          - runner: macos-15-intel
+            host: darwin-x64
+          - runner: macos-15
+            host: darwin-arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8
+        with:
+          persist-credentials: false
+      - name: Verify pinned official binaries and run upstream example
+        env:
+          EXPECTED_HOST: ${{ matrix.host }}
+        run: node qualify-componentize-py.mjs
