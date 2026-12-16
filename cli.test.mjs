@@ -14,7 +14,21 @@ test('C++ detection preserves literal arguments and Preview 1 target', () => {
 });
 test('Rust adapter', () => assert.equal(detect('hello.rs').compiler, 'rustc'));
 test('TinyGo adapter', () => assert.equal(detect('hello.go').compiler, 'tinygo'));
-test('unknown source', () => assert.equal(detect('hello.py'), null));
+test('Python component source detection on all native hosts', () => {
+  for (const platform of ['windows-x64','windows-arm64','linux-x64','linux-arm64','macos-x64','macos-arm64']) {
+    assert.deepEqual(detect('hello.PY', { platform }), { language: 'Python', compiler: 'componentize-py', component: true });
+  }
+  assert.equal(detect('hello.py').compiler, 'componentize-py');
+});
+test('Python build and run reject missing source', () => {
+  assert.equal(main(['build','hello.py']), 2);
+  assert.equal(main(['run','hello.py']), 2);
+});
+test('unknown source', () => assert.equal(detect('hello.xyz'), null));
+test('removed source adapter and legacy commands are unsupported', () => {
+  assert.equal(detect('Hello.java'), null);
+  for (const command of ['doctor-java', 'build-java', 'run-java']) assert.equal(main([command]), 2);
+});
 test('missing arguments', () => assert.equal(main(['build']), 2));
 test('missing file', () => assert.equal(main(['build','nonexistent-source.c']), 2));
 test('Rust WASI target checks compiler-specific standard libraries', () => {
@@ -50,3 +64,14 @@ for (const platform of ['linux-x64', 'macos-arm64']) {
     assert.equal(detect('hello.c', selected).compiler, 'clang');
   });
 }
+
+test('usage documents Python commands and configuration', () => {
+  const messages = [];
+  const original = console.error;
+  try {
+    console.error = (...args) => messages.push(args.join(' '));
+    assert.equal(main([]), 2);
+  } finally { console.error = original; }
+  const usage = messages.join('\n');
+  for (const item of ['build <file.py>', 'run <file.py>', 'WASMUP_COMPONENTIZE_PY', 'WASMUP_PYTHON_WIT', 'WASI Preview 2']) assert.ok(usage.includes(item), item);
+});

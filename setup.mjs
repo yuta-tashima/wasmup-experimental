@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // One explicit opt-in for the existing verified installers, never a global install.
 import { spawnSync } from 'node:child_process';
-import { lstatSync, readdirSync } from 'node:fs';
+import { lstatSync, readdirSync, readFileSync, realpathSync, existsSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, relative, isAbsolute } from 'node:path';
+import { installPythonToolchain, detectNativeHost, installationPlan } from './scripts/install-python-toolchain.mjs';
 import { fileURLToPath } from 'node:url';
 import { setupUser } from './windows-user.mjs';
 import { easySetup, isEasySetup } from './easy-setup.mjs';
@@ -34,7 +35,37 @@ function fresh(before,prefix) {
   if (after.length !== 1) throw new Error('Expected exactly one new '+prefix+' run; inspect retained installations');
   return join(sandbox,after[0]);
 }
+function pythonSetup(args) {
+  if (args[0]==='--install-language' && args[1]==='python') {
+    if(args.length!==2) throw Error('Usage: node setup.mjs --install-language python');
+    if(process.platform!=='win32' && process.getuid()===0) throw Error('Run as a standard user');
+    runs('python-');
+    const receipt=installPythonToolchain(sandbox);
+    console.log('Python installed: '+receipt.compiler);
+    console.log('Use node setup.mjs --with python "'+join(dirname(dirname(dirname(receipt.wit))),'receipt.json')+'" doctor (see receipt path below)');
+    console.log(JSON.stringify(receipt,null,2));
+    return 0;
+  }
+  if(args[0]==='--with' && args[1]==='python') {
+    const [, , input, action,...rest]=args;
+    if(!input || !['doctor','build','run','build-project','run-project'].includes(action)) throw Error('Usage: node setup.mjs --with python <receipt.json> doctor/build/run/build-project/run-project');
+    const file=resolve(input);
+    const base=realpathSync(dirname(file));
+    const receipt=JSON.parse(readFileSync(file,'utf8'));
+    const plan=installationPlan(detectNativeHost());
+    if(receipt.host!==plan.host || receipt.version!==plan.version || receipt.witSha256!==(plan.wit||plan.asset).sha256 || (receipt.archiveSha256||receipt.sourceSha256||receipt.wheelSha256)!==plan.asset.sha256) throw Error('Python receipt does not match host or pins');
+    for(const p of [receipt.compiler,receipt.wit]) {
+      if(typeof p!=='string'||!isAbsolute(p)||!existsSync(p)) throw Error('Missing Python toolchain path');
+      const rel=relative(base,realpathSync(p));
+      if(isAbsolute(rel)||rel.split(/[\\/]/)[0]==='..') throw Error('Python receipt path escapes installation');
+    }
+    const r=spawnSync(process.execPath,[join(root,'cli.mjs'),action,...rest],{cwd:root,stdio:'inherit',shell:false,env:{...process.env,WASMUP_COMPONENTIZE_PY:receipt.compiler,WASMUP_PYTHON_WIT:receipt.wit}});
+    if(r.error) throw r.error;
+    return r.status??1;
+  }
+}
 function main(args) {
+  if (args[1]==='python' && ['--install-language','--with'].includes(args[0])) return pythonSetup(args);
   const host=hosts[process.platform+'/'+process.arch];
   if (!host) throw new Error('Unsupported setup host');
   const [command,base,cInstaller,rustInstaller,cPrefix,plan,install]=host;

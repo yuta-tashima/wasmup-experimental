@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { installationPlan, validateNativeHost, verifyBinaryArchitecture } from './scripts/install-python-toolchain.mjs';
+import { spawnSync } from 'node:child_process';
+const hosts = [['win32','x64','AMD64','archive'],['win32','arm64','ARM64','source'],['linux','x64','x86_64','archive'],['linux','arm64','aarch64','archive'],['darwin','x64','x86_64','wheel'],['darwin','arm64','arm64','archive']];
+for(const [p,a,m,k] of hosts) test('Python native plan '+p+'-'+a,()=>{const h=validateNativeHost(p,a,m);const plan=installationPlan(h);assert.equal(plan.asset.kind,k);assert.equal(plan.version,'0.26.0');assert.match(plan.asset.sha256,/^[a-f0-9]{64}$/);});
+test('reject unsupported and mismatched hosts',()=>{assert.throws(()=>installationPlan('freebsd-x64'));assert.throws(()=>validateNativeHost('win32','x64','arm64'));});
+test('PE architecture checks',()=>{const b=Buffer.alloc(80);b.writeUInt16LE(0x5a4d);b.writeUInt32LE(64,60);b.writeUInt32LE(0x4550,64);b.writeUInt16LE(0xaa64,68);assert.equal(verifyBinaryArchitecture(b,'win32-arm64'),'arm64');assert.throws(()=>verifyBinaryArchitecture(b,'win32-x64'));});
+test('ELF architecture checks',()=>{const b=Buffer.alloc(64);b.writeUInt32BE(0x7f454c46);b[4]=2;b[5]=1;b.writeUInt16LE(183,18);assert.equal(verifyBinaryArchitecture(b,'linux-arm64'),'arm64');assert.throws(()=>verifyBinaryArchitecture(b,'linux-x64'));});
+test('Mach-O architecture checks',()=>{const b=Buffer.alloc(32);b.writeUInt32LE(0xfeedfacf);b.writeUInt32LE(0x0100000c,4);assert.equal(verifyBinaryArchitecture(b,'darwin-arm64'),'arm64');assert.throws(()=>verifyBinaryArchitecture(b,'darwin-x64'));});
+test('setup rejects missing Python receipt',()=>{const r=spawnSync(process.execPath,['setup.mjs','--with','python','missing-receipt.json','doctor'],{encoding:'utf8'});assert.equal(r.status,1);assert.match(r.stderr,/Setup failed/);});

@@ -2,7 +2,7 @@
 import { spawnSync } from 'node:child_process';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, readdirSync, statSync } from 'node:fs';
 import { detect as detectAdapter } from './adapters.mjs';
 import { buildProject, projectToolEnv, readProjectManifest } from './project-build.mjs';
 import { buildCargoProject, readCargoProject } from './cargo-project.mjs';
@@ -16,6 +16,8 @@ import { buildAssemblyScript, checkAssemblyScriptVersion, withAssemblyScript } f
 import { buildAssemblyScriptProject, checkAssemblyScriptProjectWorkspace, readAssemblyScriptProject } from './assemblyscript-project.mjs';
 import { buildPolyglotProject, polyglotManifestName, polyglotTools, readPolyglotProject, runPolyglotProject } from './polyglot-project.mjs';
 import { runSelectedWasi } from './runtime.mjs';
+import { buildPython } from './python-single-file.mjs';
+import { buildPythonProject } from './python-project.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const sdk = join(root, '.toolchains', 'wasi-sdk', 'wasi-sdk-34.0-x86_64-windows');
@@ -60,6 +62,7 @@ function toolEnv(name) {
 }
 export function detect(file, selected) {
   const extension = extname(file).toLowerCase();
+  if (extension === '.py') return { language: 'Python', compiler: 'componentize-py', component: true };
   if (extension === '.zig') return detectAdapter(file, { zigTarget: selected?.zig?.target });
   if (['linux-x64', 'linux-arm64', 'macos-arm64', 'macos-x64','windows-arm64'].includes(selected?.platform) && !['.c', '.cpp', ...(selected.rust ? ['.rs'] : []), ...(selected.tinygo ? ['.go'] : [])].includes(extension)) return null;
   return detectAdapter(file, { sdkRoot: selected?.sdkRoot ?? sdk });
@@ -141,13 +144,26 @@ export function main(args) {
     catch (error) { console.error('User setup failed: ' + error.message); return 2; }
   }
   let selected, rustRoot, tinygoRoot, zigRoot, asRoot;
-  let guestArgs = [];
+  let guestArgs = []; const guestDirs = [];
   const positional = [];
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--' && positional.length === 2 &&
-        positional[0] === 'run-project' && basename(positional[1]) === polyglotManifestName) {
+        ((positional[0] === 'run-project' && [polyglotManifestName, 'pyproject.toml'].includes(basename(positional[1]))) ||
+         (positional[0] === 'run' && extname(positional[1]).toLowerCase() === '.py'))) {
       guestArgs = args.slice(i + 1);
       break;
+    }
+    if (args[i] === '--dir') {
+      const value = args[++i];
+      if (!value || value.startsWith('--')) { console.error('--dir requires host-directory::/guest-directory'); return 2; }
+      const parts = value.split('::');
+      if (parts.length !== 2 || !parts[0] || !parts[1].startsWith('/') || parts[1].split('/').includes('..')) { console.error('Invalid --dir mapping'); return 2; }
+      try {
+        const host = realpathSync(resolve(parts[0]));
+        if (!statSync(host).isDirectory()) throw new Error('not a directory');
+        guestDirs.push(host + '::' + parts[1]);
+      } catch (error) { console.error('Invalid --dir: ' + error.message); return 2; }
+      continue;
     }
     if (args[i] === '--as-root') {
       if (asRoot || !args[i + 1] || args[i + 1].startsWith('--')) { console.error('--as-root requires one directory'); return 2; }
@@ -201,9 +217,10 @@ export function main(args) {
     }
     catch (error) { console.error('Invalid --zig-root: ' + error.message); return 2; }
   }
-  return execute(positional, selected, guestArgs);
+  if (guestDirs.length && !(positional.length === 2 && ((positional[0] === 'run' && extname(positional[1]).toLowerCase() === '.py') || (positional[0] === 'run-project' && basename(positional[1]) === 'pyproject.toml')))) { console.error('--dir requires run <file.py> or run-project <pyproject.toml>'); return 2; }
+  return execute(positional, selected, guestArgs, guestDirs);
 }
-function execute(args, selected, guestArgs) {
+function execute(args, selected, guestArgs, guestDirs = []) {
   const [action, input] = args;
   if (action === 'build-cmake' || action === 'run-cmake') {
     if (args.length !== 3 || !input || !args[2]) {
@@ -221,6 +238,18 @@ function execute(args, selected, guestArgs) {
       console.error('Usage: wasmup (--toolchain-root <install-run-directory> | --selection-file <selection.json>) [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--zig-root <zig-run>] [--as-root <assemblyscript-run>] ' + action + ' <wasmup.json|Cargo.toml|go.mod|build.zig|wasmup-as.json|wasmup-polyglot.json>' +
         (action === 'run-project' ? '\nFor wasmup-polyglot.json only: append -- <guest args>' : ''));
       return 2;
+    }
+    if (basename(input) === 'pyproject.toml') {
+      if (action === 'run-project' && !commandAvailable('wasmtime', selected)) { console.error('Wasmtime is not installed or not on PATH.'); return 3; }
+      const compiler = process.env.WASMUP_COMPONENTIZE_PY;
+      const wit = process.env.WASMUP_PYTHON_WIT;
+      if (!compiler || !wit) { console.error('Set WASMUP_COMPONENTIZE_PY and WASMUP_PYTHON_WIT to absolute paths.'); return 3; }
+      try {
+        const dist = join(root, 'dist');
+        mkdirSync(dist, { recursive: true });
+        const out = buildPythonProject(input, mkdtempSync(join(dist, 'python-project-')), { compiler: resolve(compiler), wit: resolve(wit) });
+        return action === 'run-project' ? runSelectedModule(out, selected, { label: 'Python project', guestArgs, guestDirs }) : 0;
+      } catch (error) { console.error('Python project build failed: ' + error.message); return 1; }
     }
     if (!selected) {
       console.error(action + ' requires an existing C/C++ toolchain selected with --toolchain-root or --selection-file');
@@ -246,6 +275,19 @@ function execute(args, selected, guestArgs) {
       availability.set('assemblyscript', available);
       console.log('assemblyscript: ' + (available ? 'available (' + selected.assemblyScript.compiler + ')' : 'missing or unavailable'));
     }
+    const pythonCompiler = process.env.WASMUP_COMPONENTIZE_PY;
+    const pythonWit = process.env.WASMUP_PYTHON_WIT;
+    if (!pythonCompiler && !pythonWit) {
+      console.log('python: not configured (optional)');
+    } else {
+      const probe = pythonCompiler && existsSync(pythonCompiler) ? spawnSync(pythonCompiler, ['--version'], { encoding: 'utf8', shell: false, timeout: 15000 }) : null;
+      const version = probe?.status === 0 && !probe.error ? probe.stdout.trim() : '';
+      const witReady = !!pythonWit && existsSync(join(pythonWit, 'deps'));
+      const ready = /^componentize-py 0\.26\.0$/.test(version) && witReady && availability.get('wasmtime');
+      console.log('python: ' + (ready ? 'available (' + version + ', WASI Preview 2)' : 'missing or unavailable'));
+      console.log('python WIT: ' + (witReady ? 'available' : 'missing'));
+      if (!ready) return 3;
+    }
     if (!selected || selected.rust) {
       const ready = rustTargetAvailable(selected);
       console.log('rustc target wasm32-wasip1: ' + (ready ? 'available' : 'missing or unavailable'));
@@ -257,10 +299,25 @@ function execute(args, selected, guestArgs) {
     return ['linux-x64', 'linux-arm64', 'macos-arm64', 'macos-x64','windows-arm64'].includes(selected?.platform) && missing ? 3 : 0;
   }
   if (!['build', 'run'].includes(action) || !input) {
-    console.error('Usage: wasmup [--toolchain-root <install-run-directory> | --selection-file <selection.json>] [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--zig-root <zig-run>] doctor | build <file.c|file.cpp|file.rs|file.go|file.zig> | run <source-file|file.wasm>\nWith a selected toolchain: --as-root <assemblyscript-run> doctor | build <file.ts> | run <file.ts> | build-project <wasmup-as.json> | run-project <wasmup-as.json>\nWith a selected toolchain: build-project <wasmup.json|Cargo.toml|go.mod|build.zig> | run-project <wasmup.json|Cargo.toml|go.mod|build.zig>\nWith selected C/C++, Rust and TinyGo toolchains: build-project <wasmup-polyglot.json> | run-project <wasmup-polyglot.json> [-- <guest args>]\nWith a selected toolchain and WASMUP_CMAKE/WASMUP_NINJA: build-cmake <CMakeLists.txt> <target> | run-cmake <CMakeLists.txt> <target>\nOpt-in setup: node cli.mjs setup-user <successful-run> [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--user-directory <fresh-absolute-directory>]');
+    console.error('Usage: wasmup [--toolchain-root <install-run-directory> | --selection-file <selection.json>] [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--zig-root <zig-run>] doctor | build <file.c|file.cpp|file.rs|file.go|file.zig|file.py> | run <source-file|file.wasm>\nPython (optional, WASI Preview 2): set WASMUP_COMPONENTIZE_PY to the componentize-py 0.26.0 executable and WASMUP_PYTHON_WIT to its WIT directory (absolute paths). Use doctor, build-project <pyproject.toml>, run-project <pyproject.toml>, build <file.py>, or run <file.py> [--dir host-directory::/guest-directory] [-- <guest args>].\nWith a selected toolchain: --as-root <assemblyscript-run> doctor | build <file.ts> | run <file.ts> | build-project <wasmup-as.json> | run-project <wasmup-as.json>\nWith a selected toolchain: build-project <wasmup.json|Cargo.toml|go.mod|build.zig> | run-project <wasmup.json|Cargo.toml|go.mod|build.zig>\nWith selected C/C++, Rust and TinyGo toolchains: build-project <wasmup-polyglot.json> | run-project <wasmup-polyglot.json> [-- <guest args>]\nWith a selected toolchain and WASMUP_CMAKE/WASMUP_NINJA: build-cmake <CMakeLists.txt> <target> | run-cmake <CMakeLists.txt> <target>\nOpt-in setup: node cli.mjs setup-user <successful-run> [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--user-directory <fresh-absolute-directory>]');
     return 2;
   }
   const file = resolve(input);
+  if (extname(file).toLowerCase() === '.py') {
+    if (args.length !== 2) { console.error('Usage: wasmup ' + action + ' <file.py>'); return 2; }
+    if (!existsSync(file)) { console.error('Input not found: ' + file); return 2; }
+    if (action === 'run' && !commandAvailable('wasmtime', selected)) { console.error('Wasmtime is not installed or not on PATH.'); return 3; }
+    const compiler = process.env.WASMUP_COMPONENTIZE_PY;
+    const wit = process.env.WASMUP_PYTHON_WIT;
+    if (!compiler || !wit) { console.error('Set WASMUP_COMPONENTIZE_PY and WASMUP_PYTHON_WIT to absolute paths.'); return 3; }
+    try {
+      const dist = join(root, 'dist');
+      mkdirSync(dist, { recursive: true });
+      const out = join(mkdtempSync(join(dist, 'python-')), basename(file, extname(file)) + '.wasm');
+      buildPython(file, out, { compiler: resolve(compiler), wit: resolve(wit) });
+      return action === 'run' ? runSelectedModule(out, selected, { label: 'Python', guestArgs, guestDirs }) : 0;
+    } catch (error) { console.error('Python build failed: ' + error.message); return 1; }
+  }
   const assemblyScriptSource = extname(file) === '.ts';
   if (assemblyScriptSource && !selected?.assemblyScript) {
     console.error(action + ' with an AssemblyScript source requires --as-root and an existing C/C++ toolchain selection');
@@ -413,8 +470,8 @@ function finishSelectedBuild(moduleFile, run, selected, options) {
   if (!run) return 0;
   return runSelectedModule(moduleFile, selected, options);
 }
-function runSelectedModule(moduleFile, selected, { env, label = 'Project', spawn = spawnSync, expectedOutput } = {}) {
-  const runtime = runSelectedWasi(executable('wasmtime', selected), [moduleFile], {
+function runSelectedModule(moduleFile, selected, { env, label = 'Project', spawn = spawnSync, expectedOutput, guestArgs = [], guestDirs = [] } = {}) {
+  const runtime = runSelectedWasi(executable('wasmtime', selected), [...guestDirs.flatMap(dir => ["--dir", dir]), moduleFile, ...guestArgs], {
     cwd: dirname(moduleFile), stdio: expectedOutput === undefined ? 'inherit' : ['ignore', 'pipe', 'inherit'],
     env,
   }, spawn);

@@ -1,0 +1,48 @@
+{
+    "schemaVersion":  1,
+    "version":  "0.26.0",
+    "wasmtimeVersion":  "50.0.1",
+    "witSource":  {
+                      "url":  "https://static.crates.io/crates/componentize-py/componentize-py-0.26.0.crate",
+                      "sha256":  "36e9e7e44cb5d682e5e39a5316aa44171f43971eefb472f34d19bbeea9f5a73f"
+                  },
+    "hosts":  {
+                  "win32-x64":  {
+                                    "kind":  "archive",
+                                    "url":  "https://github.com/bytecodealliance/componentize-py/releases/download/v0.26.0/componentize-py-v0.26.0-windows-amd64.tar.gz",
+                                    "sha256":  "7e780d3ee551b5f152b177fc25c64068c6cfcda790d303b434b8a673542c24c2"
+                                },
+                  "linux-x64":  {
+                                    "kind":  "archive",
+                                    "url":  "https://github.com/bytecodealliance/componentize-py/releases/download/v0.26.0/componentize-py-v0.26.0-linux-amd64.tar.gz",
+                                    "sha256":  "8a65cb80f5cbb0667ec9b696cefdd4aa46d74451c35133469bcc1ec1fdbfe509"
+                                },
+                  "linux-arm64":  {
+                                      "kind":  "archive",
+                                      "url":  "https://github.com/bytecodealliance/componentize-py/releases/download/v0.26.0/componentize-py-v0.26.0-linux-aarch64.tar.gz",
+                                      "sha256":  "f8863a4e4eae4fee1d96b433cd32345301681385cb389b5c2cfc8229eee3ea35"
+                                  },
+                  "darwin-arm64":  {
+                                       "kind":  "archive",
+                                       "url":  "https://github.com/bytecodealliance/componentize-py/releases/download/v0.26.0/componentize-py-v0.26.0-macos-aarch64.tar.gz",
+                                       "sha256":  "52294f83ae09b00d1e6a393eedff1222f86b5d9b867feccc085d1d96d719fc7e"
+                                   },
+                  "darwin-x64":  {
+                                     "kind":  "wheel",
+                                     "url":  "https://files.pythonhosted.org/packages/21/9e/0e5a4dca1b6a0c069796e93524ab1bbfe99f5a8621b66d8834620caae7ca/componentize_py-0.26.0-cp39-abi3-macosx_10_12_x86_64.whl",
+                                     "sha256":  "6465b9155d879dde3e90411e7350d0c0c7b83175aa16a143056463c45b619b7b"
+                                 },
+                  "win32-arm64":  {
+                                      "kind":  "source",
+                                      "url":  "https://static.crates.io/crates/componentize-py/componentize-py-0.26.0.crate",
+                                      "sha256":  "36e9e7e44cb5d682e5e39a5316aa44171f43971eefb472f34d19bbeea9f5a73f",
+                                      "target":  "aarch64-pc-windows-msvc"
+                                  }
+              },
+    "qualificationRuns":  [
+                              "49613399503",
+                              "49618581694",
+                              "49626110043"
+                          ],
+    "note":  "Pins reused from successful qualification workflows. Windows ARM64 pins source, not a reproducible binary. Intel Mac release archive excluded because it contains ARM64 code."
+}
