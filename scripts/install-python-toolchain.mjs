@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { tmpdir } from 'node:os';
 import { readFileSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -97,7 +98,7 @@ export function installSource(destination, {cache} = {}) {
   const wit = join(crate,'wit');
   if (!existsSync(join(wit,'deps'))) throw Error('Missing WIT dependencies');
   const install = join(root,'install');
-  exec('rustup',['run',plan.toolchain,'cargo','install','--path',crate,'--locked','--target',plan.asset.target,'--root',install,'--jobs','2'],2400000);
+  exec('rustup',['run',plan.toolchain,'cargo','install','--path',crate,'--locked','--target',plan.asset.target,'--root',install,'--target-dir',mkdtempSync(join(tmpdir(),'cp-')),'--jobs','2'],2400000);
   const compiler = join(install,'bin','componentize-py.exe');
   const bytes = readFileSync(compiler);
   verifyBinaryArchitecture(bytes,plan.host);

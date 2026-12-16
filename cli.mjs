@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
-import { basename, dirname, extname, join, resolve } from 'node:path';
+import { basename, dirname, extname, join, resolve, isAbsolute, delimiter } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, readdirSync, statSync } from 'node:fs';
 import { detect as detectAdapter } from './adapters.mjs';
@@ -37,7 +37,16 @@ function executable(name, selected) {
     name === 'wasmtime' ? join(wasmtime, 'wasmtime' + exe) :
     name === 'tinygo' ? join(root, '.toolchains', 'tinygo', 'v0.44.0', 'tinygo', 'bin', 'tinygo' + exe) :
     (name === 'rustc' || name === 'cargo' || name === 'rustup') ? join(root, '.toolchains', 'rust', 'cargo', 'bin', name + exe) : null;
-  return local && existsSync(local) ? local : name;
+  if (local && existsSync(local)) return local;
+  if (name === 'wasmtime') {
+    for (const dir of (process.env.PATH || '').split(delimiter)) {
+      if (!isAbsolute(dir)) continue;
+      const candidate = join(dir, name + exe);
+      if (existsSync(candidate) && statSync(candidate).isFile()) return realpathSync(candidate);
+    }
+    return null;
+  }
+  return name;
 }
 export function selectedToolEnv(name, selected, inherited=process.env) {
   if (!selected) return toolEnv(name);
