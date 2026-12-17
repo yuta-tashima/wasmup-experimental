@@ -130,7 +130,7 @@ test('Zig builds use fresh isolated directories and validate output without repl
     assert.equal(dirname(cwd), workspace);
     assert.match(relative(workspace, cwd), /^zig-/);
     const out = join(cwd, "hello ' [&$].wasm");
-    assert.deepEqual(args, ['build-exe', source, '-target', 'wasm32-wasi', '-lc', '-femit-bin=' + out,
+    assert.deepEqual(args, ['build-exe', source, '-target', 'wasm32-wasi', '-lc', '-fstrip', '-femit-bin=' + out,
       '--cache-dir', join(cwd, 'local-cache'), '--global-cache-dir', join(cwd, 'global-cache')]);
     for (const [key, name] of Object.entries({ HOME: 'home', USERPROFILE: 'home', TMPDIR: 'tmp', TEMP: 'tmp',
       ZIG_LOCAL_CACHE_DIR: 'local-cache', ZIG_GLOBAL_CACHE_DIR: 'global-cache' })) {

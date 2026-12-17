@@ -54,7 +54,7 @@ export function buildTinyGoProject(project, selected, spawn = spawnSync) {
     GO111MODULE: 'on', GOFLAGS: '-mod=readonly', GOVCS: '*:off',
     TMPDIR: buildDir, TMP: buildDir, TEMP: buildDir,
   };
-  const result = spawn(tinygo.compiler, ['build', '-target=wasi', '-buildvcs=false', '-o', out, '.'], {
+  const result = spawn(tinygo.compiler, ['build', '-target=wasi', '-no-debug', '-trimpath', '-buildvcs=false', '-o', out, '.'], {
     cwd: project.root, stdio: 'inherit', shell: false, env,
   });
   return projectBuildResult(result, out, 'TinyGo');

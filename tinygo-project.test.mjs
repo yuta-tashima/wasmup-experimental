@@ -80,9 +80,9 @@ test('uses the selected TinyGo and offline environment with unique validated out
       assert.equal(command, compiler);
       assert.equal(cwd, root);
       assert.equal(shell, false);
-      const out = args[4];
+      const out = args[args.indexOf('-o') + 1];
       const buildDir = dirname(out);
-      assert.deepEqual(args, ['build', '-target=wasi', '-buildvcs=false', '-o', join(buildDir, 'main.wasm'), '.']);
+      assert.deepEqual(args, ['build', '-target=wasi', '-no-debug', '-trimpath', '-buildvcs=false', '-o', join(buildDir, 'main.wasm'), '.']);
       assert.equal(dirname(buildDir), workspace);
       assert.match(buildDir.slice(workspace.length + 1), /^project-/);
       assert.equal(env.PATH.split(delimiter)[0], join(goRoot, 'bin'));

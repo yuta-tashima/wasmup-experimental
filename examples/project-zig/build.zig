@@ -9,6 +9,7 @@ pub fn build(b: *std.Build) void {
             .target = target,
             .optimize = b.standardOptimizeOption(.{}),
             .link_libc = true,
+            .strip = true,
         }),
     });
     b.installArtifact(executable);

@@ -228,7 +228,7 @@ export function buildPolyglotProject(project, selected, tools, spawn = spawnSync
     'library.rs', '-o', rustFile,
   ], workspace, env, rustFile, bytes => checkPolyglotLibrary(bytes, rust));
   compile('TinyGo', selected.tinygo.compiler, [
-    'build', '-target=wasi', '-buildvcs=false', '-o', '../' + commandFile, '.',
+    'build', '-target=wasi', '-no-debug', '-trimpath', '-buildvcs=false', '-o', '../' + commandFile, '.',
   ], goDir, goEnv, commandFile, bytes => checkPolyglotCommand(bytes, [c, rust]));
 
   return {

@@ -30,12 +30,12 @@ export const adapters = Object.freeze({
   '.go': {
     language: 'TinyGo',
     compiler: 'tinygo',
-    args: (file, out) => ['build', '-target=wasi', '-o', out, file]
+    args: (file, out) => ['build', '-target=wasi', '-no-debug', '-trimpath', '-o', out, file]
   },
   '.zig': {
     language: 'Zig',
     compiler: 'zig',
-    args: (file, out, { zigTarget }) => ['build-exe', file, '-target', zigTarget, '-lc', '-femit-bin=' + out]
+    args: (file, out, { zigTarget }) => ['build-exe', file, '-target', zigTarget, '-lc', '-fstrip', '-femit-bin=' + out]
   }
 });
 export function detect(file, context = {}) {
