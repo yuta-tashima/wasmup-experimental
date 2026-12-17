@@ -41,9 +41,9 @@ function pythonSetup(args) {
     if(process.platform!=='win32' && process.getuid()===0) throw Error('Run as a standard user');
     runs('python-');
     const receipt=installPythonToolchain(sandbox);
-    console.log('Python installed: '+receipt.compiler);
-    console.log('Use node setup.mjs --with python "'+join(dirname(dirname(dirname(receipt.wit))),'receipt.json')+'" doctor (see receipt path below)');
-    console.log(JSON.stringify(receipt,null,2));
+    console.log('Python installed: '+relative(root,receipt.compiler));
+    console.log('Use node setup.mjs --with python "'+relative(root,join(dirname(dirname(dirname(receipt.wit))),'receipt.json'))+'" doctor (see receipt path below)');
+
     return 0;
   }
   if(args[0]==='--with' && args[1]==='python') {
@@ -54,7 +54,12 @@ function pythonSetup(args) {
     const receipt=JSON.parse(readFileSync(file,'utf8'));
     const plan=installationPlan(detectNativeHost());
     if(receipt.host!==plan.host || receipt.version!==plan.version || receipt.witSha256!==(plan.wit||plan.asset).sha256 || (receipt.archiveSha256||receipt.sourceSha256||receipt.wheelSha256)!==plan.asset.sha256) throw Error('Python receipt does not match host or pins');
-    for(const p of [receipt.compiler,receipt.wit]) {
+    for(const key of ['compiler','wit']) {
+      const value=receipt[key];
+      if(typeof value!=='string'||!value) throw Error('Missing Python toolchain path');
+      if(receipt.schemaVersion===2 && isAbsolute(value)) throw Error('Expected relative Python receipt path');
+      const p=resolve(base,value);
+      receipt[key]=p;
       if(typeof p!=='string'||!isAbsolute(p)||!existsSync(p)) throw Error('Missing Python toolchain path');
       const rel=relative(base,realpathSync(p));
       if(isAbsolute(rel)||rel.split(/[\\/]/)[0]==='..') throw Error('Python receipt path escapes installation');

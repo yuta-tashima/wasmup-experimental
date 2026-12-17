@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
+import { tmpdir } from 'node:os';
 import { readFileSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { basename, join, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 const pins = JSON.parse(readFileSync(new URL('./python-toolchain-pins.json', import.meta.url), 'utf8'));
@@ -75,7 +76,9 @@ export function installArchive(destination, {cache, witCache=cache} = {}) {
   const version = exec(compiler,['--version']);
   if (version !== 'componentize-py '+plan.version) throw Error('Unexpected version: '+version);
   const receipt = {host:plan.host,version:plan.version,compiler,wit,archiveSha256:plan.asset.sha256,witSha256:plan.wit.sha256};
-  writeFileSync(join(root,'receipt.json'),JSON.stringify(receipt,null,2),{flag:'wx'});
+  const stored = {...receipt, schemaVersion:2};
+  for (const key of ['compiler','wit','python']) if (stored[key]) stored[key]=relative(root,stored[key]).split('\\').join('/');
+  writeFileSync(join(root,'receipt.json'),JSON.stringify(stored,null,2),{flag:'wx'});
   return receipt;
 }
 export function sourcePlan(host = process.platform + '-' + process.arch) {
@@ -97,13 +100,15 @@ export function installSource(destination, {cache} = {}) {
   const wit = join(crate,'wit');
   if (!existsSync(join(wit,'deps'))) throw Error('Missing WIT dependencies');
   const install = join(root,'install');
-  exec('rustup',['run',plan.toolchain,'cargo','install','--path',crate,'--locked','--target',plan.asset.target,'--root',install,'--jobs','2'],2400000);
+  exec('rustup',['run',plan.toolchain,'cargo','install','--path',crate,'--locked','--target',plan.asset.target,'--root',install,'--target-dir',mkdtempSync(join(tmpdir(),'cp-')),'--jobs','2'],2400000);
   const compiler = join(install,'bin','componentize-py.exe');
   const bytes = readFileSync(compiler);
   verifyBinaryArchitecture(bytes,plan.host);
   if (exec(compiler,['--version']) !== 'componentize-py '+plan.version) throw Error('Unexpected compiler version');
   const receipt = {host:plan.host,version:plan.version,compiler,wit,sourceSha256:plan.asset.sha256,witSha256:plan.asset.sha256,compilerSha256:createHash('sha256').update(bytes).digest('hex'),rust};
-  writeFileSync(join(root,'receipt.json'),JSON.stringify(receipt,null,2),{flag:'wx'});
+  const stored = {...receipt, schemaVersion:2};
+  for (const key of ['compiler','wit','python']) if (stored[key]) stored[key]=relative(root,stored[key]).split('\\').join('/');
+  writeFileSync(join(root,'receipt.json'),JSON.stringify(stored,null,2),{flag:'wx'});
   return receipt;
 }
 export function wheelPlan(host = process.platform + '-' + process.arch) {
@@ -131,7 +136,9 @@ export function installWheel(destination, {cache, witCache=cache, python='python
   const compiler = join(venv,'bin','componentize-py');
   if (exec(compiler,['--version']) !== 'componentize-py '+plan.version) throw Error('Unexpected compiler version');
   const receipt = {host:plan.host,version:plan.version,compiler,wit,wheelSha256:plan.asset.sha256,witSha256:plan.wit.sha256,python:interpreter};
-  writeFileSync(join(root,'receipt.json'),JSON.stringify(receipt,null,2),{flag:'wx'});
+  const stored = {...receipt, schemaVersion:2};
+  for (const key of ['compiler','wit','python']) if (stored[key]) stored[key]=relative(root,stored[key]).split('\\').join('/');
+  writeFileSync(join(root,'receipt.json'),JSON.stringify(stored,null,2),{flag:'wx'});
   return receipt;
 }
 export function installationPlan(host = process.platform + '-' + process.arch) {
@@ -142,5 +149,5 @@ export function installPythonToolchain(destination, options={}) {
   return (plan.asset.kind==='source'?installSource:plan.asset.kind==='wheel'?installWheel:installArchive)(destination,options);
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  try { if(process.argv[2]==='--plan') console.log(JSON.stringify(installationPlan(process.argv[3]),null,2)); else if(process.argv[2]) console.log(JSON.stringify(installPythonToolchain(process.argv[2],{cache:process.argv[3],witCache:process.argv[4]}),null,2)); else throw Error('Usage: install-python-toolchain.mjs destination [archive-cache [wit-cache]]'); } catch(e) {console.error(e.message);process.exitCode=1;}
+  try { if(process.argv[2]==='--plan') console.log(JSON.stringify(installationPlan(process.argv[3]),null,2)); else if(process.argv[2]) { const receipt=installPythonToolchain(process.argv[2],{cache:process.argv[3],witCache:process.argv[4]}); console.log(readFileSync(join(receipt.wit,'..','..','..','receipt.json'),'utf8')); } else throw Error('Usage: install-python-toolchain.mjs destination [archive-cache [wit-cache]]'); } catch(e) {console.error(e.message);process.exitCode=1;}
 }
