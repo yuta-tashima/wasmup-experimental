@@ -1,4 +1,4 @@
-# WASMUP v1.0.0-rc.1 (restored)
+# WASMUP (experimental development)
 
 WASMUP compiles C, C++, Rust, TinyGo, Zig and AssemblyScript to WebAssembly
 for WASI Preview 1 and runs the result with Wasmtime. The
@@ -7,7 +7,7 @@ Experimental, the tested platform matrix and the remaining verification.
 
 ## Current distribution
 
-The experimental Java preview introduced in rc.2 has been withdrawn. The current source returns to the six-language rc.1 baseline. Historical commits and tags are retained; rc.2 is not recommended for use. The [polyglot example](examples/project-polyglot/) is included in this repository.
+The experimental Java preview introduced in rc.2 has been withdrawn. The current source builds on the six-language rc.1 baseline and adds experimental Python support. Historical commits and tags are retained; rc.2 is not recommended for use. The [polyglot example](examples/project-polyglot/) is included in this repository.
 
 ## Quick start
 
@@ -76,6 +76,22 @@ shell where you want the short `wasmup` command. Use
 `node setup.mjs --select <c-run> <rust-run> [tinygo-run]` to reuse existing
 trusted runs. [Rust setup](RUST-SETUP.md) · [TinyGo setup](TINYGO-SETUP.md)
 
+## Experimental Python (WASI Preview 2)
+
+Python uses upstream componentize-py 0.26.0 and Wasmtime 50.0.1, not a standalone native Python compiler. Install native Python 3.11+ and make Wasmtime available on PATH (or use the existing trusted WASMUP toolchain).
+
+```sh
+node setup.mjs --install-language python
+node setup.mjs --with python "path/to/receipt.json" doctor
+node setup.mjs --with python "path/to/receipt.json" run main.py
+```
+
+Use the receipt path printed by setup. Four hosts use pinned upstream archives (Windows x64, Linux x64/ARM64, macOS ARM64); Intel macOS uses a pinned wheel in a dedicated venv. Windows ARM64 currently requires a native Rust/MSVC source build of the upstream compiler. No WASMUP-built compiler binary is distributed.
+
+For projects, use a pyproject.toml with [project] name and [tool.wasmup] entry pointing to a relative .py file. Run with the same receipt and run-project pyproject.toml. Install dependencies beforehand in an activated venv; automatic dependency installation is not supported. Dynamic imports and some native extensions (bz2, lzma, ssl, ctypes) are limited or unavailable. Build only trusted source: module initialization can run during component creation. Guest directory access requires an explicit --dir mapping.
+
+The earlier six-host native integration matrix passed; the latest receipt changes have been retested on Windows x64 only. Full CPython compatibility is not claimed.
+
 ## Runtime API
 
 Import `runWasiModule` from `./runtime.mjs` in a Node ESM caller and
@@ -107,5 +123,5 @@ cover the native Windows x64 results and the open platform checks.
 
 The source distribution includes the MIT license and third-party notices.
 Toolchains and their archives are fetched directly from upstream when
-requested. Receipts contain local paths and stay with the installed tools.
+requested. Receipts stay with installed tools; new Python receipts store relative toolchain paths.
 [Upstream notices](THIRD-PARTY-NOTICES.md) · [License review](LICENSE-REVIEW.md)
