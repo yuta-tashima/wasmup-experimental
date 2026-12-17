@@ -1,4 +1,4 @@
-# WASMUP (experimental development)
+# WASMUP v1.0.0-rc.3
 
 WASMUP compiles C, C++, Rust, TinyGo, Zig and AssemblyScript to WebAssembly
 for WASI Preview 1 and runs the result with Wasmtime. The
@@ -90,7 +90,7 @@ Use the receipt path printed by setup. Four hosts use pinned upstream archives (
 
 For projects, use a pyproject.toml with [project] name and [tool.wasmup] entry pointing to a relative .py file. Run with the same receipt and run-project pyproject.toml. Install dependencies beforehand in an activated venv; automatic dependency installation is not supported. Dynamic imports and some native extensions (bz2, lzma, ssl, ctypes) are limited or unavailable. Build only trusted source: module initialization can run during component creation. Guest directory access requires an explicit --dir mapping.
 
-The earlier six-host native integration matrix passed; the latest receipt changes have been retested on Windows x64 only. Full CPython compatibility is not claimed.
+The final Python native integration matrix passed on all six hosts (GitHub Actions run 50023723787). Full CPython compatibility is not claimed.
 
 ## Runtime API
 

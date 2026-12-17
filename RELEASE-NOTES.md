@@ -1,3 +1,21 @@
+# WASMUP v1.0.0-rc.3
+
+Source-only experimental prerelease. Adds Python via componentize-py 0.26.0 (WASI Preview 2) and Wasmtime 50.0.1. The existing six languages remain WASI Preview 1. Java remains withdrawn; historical tags are unchanged.
+
+## Changes
+
+- Python single-file and pyproject.toml builds and runs, explicit guest arguments and directory mappings.
+- Pinned upstream installation plans for six native hosts; relative Python receipts and PATH-based Wasmtime discovery.
+- TinyGo and Zig default single-file builds suppress debug paths using upstream flags.
+- Windows ARM64 requires native Rust/MSVC and a one-time upstream compiler source build; the final CI job took 17 minutes 16 seconds including setup and tests.
+- Python is experimental: dynamic imports and some native extensions are unsupported; dependencies must be prepared separately. Build only trusted sources. See README for setup and limitations.
+
+## Verification
+
+[Final Python native integration](https://github.com/yuta-tashima/wasmup-experimental/actions/runs/50023723787): all six native hosts passed. This is not full CPython compatibility or a seven-language qualification on every host. Windows x64 regression: 60 passed, 12 skipped, zero failures. No compiler binaries or generated Wasm are distributed.
+
+---
+
 # WASMUP v1.0.0-rc.1
 
 WASMUP builds and runs WebAssembly commands for WASI Preview 1. This
