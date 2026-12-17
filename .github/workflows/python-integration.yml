@@ -1,0 +1,33 @@
+﻿name: Python native integration
+on:
+  push:
+    branches: ['ci/python-final-20261217']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: windows-2025, host: win32-x64}
+          - {runner: windows-11-arm, host: win32-arm64}
+          - {runner: ubuntu-24.04, host: linux-x64}
+          - {runner: ubuntu-24.04-arm, host: linux-arm64}
+          - {runner: macos-15-intel, host: darwin-x64}
+          - {runner: macos-15, host: darwin-arm64}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    env:
+      EXPECTED_HOST: ${{ matrix.host }}
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8
+        with:
+          persist-credentials: false
+      - name: Native Rust prerequisite
+        if: matrix.host == 'win32-arm64'
+        shell: pwsh
+        run: rustup toolchain install stable-aarch64-pc-windows-msvc --profile minimal
+      - name: Python integration
+        run: node scripts/ci-python-integration.mjs
