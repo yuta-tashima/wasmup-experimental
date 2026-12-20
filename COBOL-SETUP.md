@@ -11,7 +11,7 @@ node setup.mjs --plan-languages cobol
 node setup.mjs --install-language cobol
 ```
 
-This downloads verified source archives and a pinned MSYS2 base, installs signed UCRT64 packages (rolling package versions), builds the compiler and guest libraries locally, and verifies Hello. An existing verified C/C++ SDK/Wasmtime receipt is reused when available; otherwise the common toolchain is installed. No administrator install or WSL is intended. A clean Windows x64 internal trial took 679 seconds for the seven build/verification stages excluding downloads and common SDK/MSYS preparation; other measurements were 699 and 814 seconds. Total first setup can be longer. Keep the selection and all referenced local directories.
+This downloads verified source archives and a pinned MSYS2 base, installs signed UCRT64 packages (rolling package versions), builds the compiler and guest libraries locally, and verifies Hello. An existing verified C/C++ SDK/Wasmtime receipt is reused when available; otherwise the common toolchain is installed. No administrator install or WSL is intended. A clean Windows x64 internal trial took 679 seconds for the seven build/verification stages excluding downloads and common SDK/MSYS preparation; the fresh public candidate succeeded in 712 seconds, and other measurements were 699 and 814 seconds. Total first setup can be longer. Keep the selection and all referenced local directories.
 
 Use the printed selection-common.json path in place of the placeholder:
 
