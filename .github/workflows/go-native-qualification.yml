@@ -1,0 +1,32 @@
+name: Standard Go six-host qualification
+on:
+  push:
+    branches: ['ci/go-native-20261220']
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: windows-2025, host: win32-x64, arch: x64}
+          - {runner: windows-11-arm, host: win32-arm64, arch: arm64}
+          - {runner: ubuntu-24.04, host: linux-x64, arch: x64}
+          - {runner: ubuntu-24.04-arm, host: linux-arm64, arch: arm64}
+          - {runner: macos-15-intel, host: darwin-x64, arch: x64}
+          - {runner: macos-15, host: darwin-arm64, arch: arm64}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    env:
+      EXPECTED_HOST: ${{ matrix.host }}
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+          architecture: ${{ matrix.arch }}
+      - name: Verify native host and run standard Go portability suite
+        run: node scripts/ci-go-native.mjs

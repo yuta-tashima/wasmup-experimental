@@ -11,3 +11,12 @@ test('select multiple languages and confirm',async()=>{const f=fixture(['1 3','y
 test('cancel without installation',async()=>{for(const a of [[''],['1','n']]){const f=fixture(a);assert.equal(await f.run(),null);assert.ok(f.closed());}});
 test('reject invalid and duplicate selections',async()=>{for(const a of [['99'],['1 1']]){const f=fixture(a);await assert.rejects(f.run());assert.ok(f.closed());}});
 test('reject noninteractive input',async()=>{await assert.rejects(chooseLanguages({isTTY:false},{isTTY:true}),/Interactive terminal required/);});
+
+test('standard Go has a distinct menu entry from TinyGo',async()=>{
+ const winArm=process.platform==='win32'&&process.arch==='arm64';
+ const cobol= (['linux','darwin'].includes(process.platform)&&['x64','arm64'].includes(process.arch)) ||
+              (process.platform==='win32'&&process.arch==='x64');
+ const f=fixture([String(9-(winArm?1:0)-(cobol?0:1)),'y']);
+ assert.deepEqual(await f.run(),['--install-languages','go']);
+ assert.ok(f.prompts.some(s=>s.includes('standard compiler; independent of TinyGo')));
+});

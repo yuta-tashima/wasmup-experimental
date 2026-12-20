@@ -68,3 +68,7 @@ redistributed in this source snapshot.
 - WASI SDK 34.0 includes runtime components (wasi-libc and compiler-rt) with their own licenses and notices; preserve all upstream notices.
 
 No upstream archive, installed tool, generated modified runtime source, runtime library or Wasm binary is included in this repository. The locally generated call.c adaptation preserves upstream copyright and LGPL notices, with a WASMUP modification notice. See [COBOL setup](COBOL-SETUP.md) for constraints; this index does not clear binary redistribution.
+
+## Standard Go development addition (2026-12-20)
+
+Go 1.27.4 is an upstream SDK obtained from the official Go download service or a verified retained archive. See the [Go license](https://go.dev/LICENSE) (BSD-style); preserve its included copyright and third-party notices. Standard Go is used as an external compiler, not redistributed in this source-only WASMUP repository. This reference does not establish that every generated Wasm or bundled dependency is cleared for redistribution.

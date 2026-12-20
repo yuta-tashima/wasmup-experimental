@@ -6,6 +6,7 @@ import { main as runCli, runBasicCli } from './cli.mjs';
 import { checkInstaller, checkSession, ordinaryAncestors, ordinaryPath, privateDirectory, samePath } from './easy-setup-host.mjs';
 import { parseProjectManifest } from './project-build.mjs';
 import { sandboxToolchain } from './sandbox-toolchain.mjs';
+import { standardGoSdkFromReceipt } from './go-standard.mjs';
 
 const windows = process.platform === 'win32';
 const prefix = 'easy-c-cpp-';
@@ -18,6 +19,7 @@ const languages = new Map([
   ['tinygo', ['--tinygo-root', 'hello_go.go', 'TINYGO-SETUP.md']],
   ['zig', ['--zig-root', 'hello.zig', 'ZIG-SETUP.md']],
   ['assemblyscript', ['--as-root', 'hello_as.ts', 'AS-SETUP.md']],
+  ['go', ['--go-root', 'hello_go.go', 'GO-SETUP.md']],
 ]);
 const languageNames = [...languages.keys()].join('|');
 const withUsage = '--with <' + languageNames + '> <run-or-result.json>';
@@ -207,7 +209,8 @@ export function easySetup(args, root, { installerName, rustInstaller, runPrefix,
   const checkRequested = action === '--check';
   if ((args[0] === '--selection-file' && (!explicit || explicit.startsWith('--') || !(installRequested || actions.includes(action)))) ||
       ((installRequested || checkRequested || action === 'doctor') && command.length !== 1) ||
-      ((selectRequested || (actions.includes(action) && action !== 'doctor')) && (command.length !== 2 || !input?.trim())) ||
+      ((selectRequested || (actions.includes(action) && action !== 'doctor')) &&
+        (!input?.trim() || (command.length !== 2 && !(optional?.language === 'go' && ['run','run-project'].includes(action) && command.length > 2)))) ||
       (selectRequested && input.startsWith('--')) ||
       !(installRequested || selectRequested || checkRequested || installLanguage || actions.includes(action))) {
     throw new Error('Usage: node setup.mjs --check | --select-c-cpp <successful-run-or-result.json>\n' +
@@ -265,7 +268,14 @@ export function easySetup(args, root, { installerName, rustInstaller, runPrefix,
     });
     if (optional) {
       const [option] = languages.get(optional.language);
-      return runCli(['--toolchain-root', selected.root, option, receiptRoot(optional.receipt), ...command]);
+      let tool = receiptRoot(optional.receipt);
+      if (optional.language === 'go') {
+        tool = atStage('Validate standard Go receipt', () => {
+          ordinaryAncestors(tool);
+          return standardGoSdkFromReceipt(tool);
+        });
+      }
+      return runCli(['--toolchain-root', selected.root, option, tool, ...command]);
     }
     if (!installRequested && action !== 'doctor') return runBasicCli(command, selected, { spawn });
     console.log('Selected receipt: ' + join(selected.root, 'result.json'));

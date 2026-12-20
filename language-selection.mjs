@@ -1,5 +1,5 @@
 export function languagePlan(args,platform=process.platform,arch=process.arch){
- const allowed=['c','cpp','rust','tinygo','zig','assemblyscript','python','cobol'];
+ const allowed=['c','cpp','rust','tinygo','zig','assemblyscript','python','cobol','go'];
  const [mode,...raw]=args;
  const at=raw.indexOf('--npm-cli');
  const names=at<0?raw:raw.slice(0,at);

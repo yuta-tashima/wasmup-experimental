@@ -8,3 +8,9 @@ test('invalid and unsupported selections fail before installation',()=>{
  assert.throws(()=>languagePlan(['--install-languages','cobol'],'win32','arm64'));
  assert.throws(()=>languagePlan(['--install-languages','tinygo'],'win32','arm64'));
 });
+
+test('standard Go is independently selectable on six native host targets',()=>{
+ for(const host of ['win32','linux','darwin'])for(const arch of ['x64','arm64']){
+  assert.deepEqual(languagePlan(['--install-languages','go'],host,arch),[['--install-language','go']]);
+ }
+});

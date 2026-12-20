@@ -19,6 +19,7 @@ import { runSelectedWasi } from './runtime.mjs';
 import { buildCobol } from './cobol-experimental.mjs';
 import { buildPython } from './python-single-file.mjs';
 import { buildPythonProject } from './python-project.mjs';
+import { buildStandardGo, selectStandardGo } from './go-standard.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const sdk = join(root, '.toolchains', 'wasi-sdk', 'wasi-sdk-34.0-x86_64-windows');
@@ -153,10 +154,16 @@ export function main(args) {
     try { return setupUser(args.slice(1), join(root, 'cli.mjs')); }
     catch (error) { console.error('User setup failed: ' + error.message); return 2; }
   }
-  let selected, rustRoot, tinygoRoot, zigRoot, asRoot;
+  let selected, rustRoot, tinygoRoot, zigRoot, asRoot, goRoot;
   let guestArgs = []; const guestDirs = [];
   const positional = [];
   for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--' && goRoot && positional.length === 2 &&
+        ((positional[0] === 'run' && extname(positional[1]).toLowerCase() === '.go') ||
+         (positional[0] === 'run-project' && basename(positional[1]) === 'go.mod'))) {
+      guestArgs = args.slice(i + 1);
+      break;
+    }
     if (args[i] === '--' && (positional.length === 2 || (positional.length > 2 && positional[0] === 'run' && positional.slice(1).every(file => ['.cob','.cbl'].includes(extname(file).toLowerCase())))) &&
         ((positional[0] === 'run-project' && [polyglotManifestName, 'pyproject.toml'].includes(basename(positional[1]))) ||
          (positional[0] === 'run' && ['.py','.cob','.cbl'].includes(extname(positional[1]).toLowerCase())))) {
@@ -174,6 +181,10 @@ export function main(args) {
         guestDirs.push(host + '::' + parts[1]);
       } catch (error) { console.error('Invalid --dir: ' + error.message); return 2; }
       continue;
+    }
+    if (args[i] === '--go-root') {
+      if (goRoot || !args[i+1] || args[i+1].startsWith('--')) { console.error('--go-root requires one absolute Go SDK directory'); return 2; }
+      goRoot = args[++i]; continue;
     }
     if (args[i] === '--as-root') {
       if (asRoot || !args[i + 1] || args[i + 1].startsWith('--')) { console.error('--as-root requires one directory'); return 2; }
@@ -227,9 +238,44 @@ export function main(args) {
     }
     catch (error) { console.error('Invalid --zig-root: ' + error.message); return 2; }
   }
+  if (goRoot) return executeStandardGo(positional, selected, goRoot, guestArgs, guestDirs);
   if (guestDirs.length && !((positional.length === 2 || (positional.length > 2 && positional[0] === 'run' && positional.slice(1).every(file => ['.cob','.cbl'].includes(extname(file).toLowerCase())))) && ((positional[0] === 'run' && ['.py','.cob','.cbl'].includes(extname(positional[1]).toLowerCase())) || (positional[0] === 'run-project' && basename(positional[1]) === 'pyproject.toml')))) { console.error('--dir requires run <file.py|file.cob|file.cbl> or run-project <pyproject.toml>'); return 2; }
   return execute(positional, selected, guestArgs, guestDirs);
 }
+// An explicit standard Go selection does not change the TinyGo default.
+function executeStandardGo(args, selected, goRoot, guestArgs, guestDirs) {
+  const [action, input] = args;
+  const project = ['build-project', 'run-project'].includes(action);
+  const run = action === 'run' || action === 'run-project';
+  const doctor = action === 'doctor' && args.length === 1;
+  const validBuild = args.length === 2 && input && (project ? basename(input) === 'go.mod' :
+    ['build', 'run'].includes(action) && extname(input).toLowerCase() === '.go');
+  if (!selected || (!doctor && !validBuild) || (!run && (guestDirs.length || guestArgs.length))) {
+    console.error('--go-root requires --selection-file or --toolchain-root and doctor, build/run <file.go>, or build-project/run-project <go.mod>');
+    return 2;
+  }
+  let tool;
+  try { tool = selectStandardGo(goRoot); }
+  catch (error) { console.error('Invalid --go-root: ' + error.message); return 2; }
+  if (doctor) {
+    const ready = commandAvailable('wasmtime', selected);
+    console.log('standard go: available (go' + tool.version + ', WASI Preview 1 target; runtime build not tested by doctor)');
+    console.log('wasmtime: ' + (ready ? 'available' : 'missing'));
+    return ready ? 0 : 3;
+  }
+  if (run && !commandAvailable('wasmtime', selected)) {
+    console.error('Wasmtime is not available in the selected toolchain');
+    return 3;
+  }
+  try {
+    const moduleFile = buildStandardGo(input, selected, tool, { project });
+    return finishSelectedBuild(moduleFile, run, selected, { label: 'Standard Go', guestArgs, guestDirs });
+  } catch (error) {
+    console.error('Standard Go build failed: ' + error.message);
+    return 1;
+  }
+}
+
 function execute(args, selected, guestArgs, guestDirs = []) {
   const [action, input] = args;
   if (action === 'build-cmake' || action === 'run-cmake') {
@@ -309,7 +355,7 @@ function execute(args, selected, guestArgs, guestDirs = []) {
     return ['linux-x64', 'linux-arm64', 'macos-arm64', 'macos-x64','windows-arm64'].includes(selected?.platform) && missing ? 3 : 0;
   }
   if (!['build', 'run'].includes(action) || !input) {
-    console.error('Usage: wasmup [--toolchain-root <install-run-directory> | --selection-file <selection.json>] [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--zig-root <zig-run>] doctor | build <file.c|file.cpp|file.rs|file.go|file.zig|file.py> | run <source-file|file.wasm>\nPython (optional, WASI Preview 2): set WASMUP_COMPONENTIZE_PY to the componentize-py 0.26.0 executable and WASMUP_PYTHON_WIT to its WIT directory (absolute paths). Use doctor, build-project <pyproject.toml>, run-project <pyproject.toml>, build <file.py>, or run <file.py> [--dir host-directory::/guest-directory] [-- <guest args>].\nWith a selected toolchain: --as-root <assemblyscript-run> doctor | build <file.ts> | run <file.ts> | build-project <wasmup-as.json> | run-project <wasmup-as.json>\nWith a selected toolchain: build-project <wasmup.json|Cargo.toml|go.mod|build.zig> | run-project <wasmup.json|Cargo.toml|go.mod|build.zig>\nWith selected C/C++, Rust and TinyGo toolchains: build-project <wasmup-polyglot.json> | run-project <wasmup-polyglot.json> [-- <guest args>]\nWith a selected toolchain and WASMUP_CMAKE/WASMUP_NINJA: build-cmake <CMakeLists.txt> <target> | run-cmake <CMakeLists.txt> <target>\nOpt-in setup: node cli.mjs setup-user <successful-run> [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--user-directory <fresh-absolute-directory>]');
+    console.error('Usage: wasmup [--toolchain-root <install-run-directory> | --selection-file <selection.json>] [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--zig-root <zig-run>] doctor | build <file.c|file.cpp|file.rs|file.go|file.zig|file.py> | run <source-file|file.wasm>\nStandard Go (opt-in): with --toolchain-root or --selection-file, add --go-root <absolute Go SDK directory> before doctor, build/run <file.go>, or build-project/run-project <go.mod>. Without --go-root, .go retains TinyGo behavior.\nPython (optional, WASI Preview 2): set WASMUP_COMPONENTIZE_PY to the componentize-py 0.26.0 executable and WASMUP_PYTHON_WIT to its WIT directory (absolute paths). Use doctor, build-project <pyproject.toml>, run-project <pyproject.toml>, build <file.py>, or run <file.py> [--dir host-directory::/guest-directory] [-- <guest args>].\nWith a selected toolchain: --as-root <assemblyscript-run> doctor | build <file.ts> | run <file.ts> | build-project <wasmup-as.json> | run-project <wasmup-as.json>\nWith a selected toolchain: build-project <wasmup.json|Cargo.toml|go.mod|build.zig> | run-project <wasmup.json|Cargo.toml|go.mod|build.zig>\nWith selected C/C++, Rust and TinyGo toolchains: build-project <wasmup-polyglot.json> | run-project <wasmup-polyglot.json> [-- <guest args>]\nWith a selected toolchain and WASMUP_CMAKE/WASMUP_NINJA: build-cmake <CMakeLists.txt> <target> | run-cmake <CMakeLists.txt> <target>\nOpt-in setup: node cli.mjs setup-user <successful-run> [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--user-directory <fresh-absolute-directory>]');
     return 2;
   }
   const file = resolve(input);

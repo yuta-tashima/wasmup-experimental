@@ -337,6 +337,8 @@ test('Explicit optional installs call only the chosen standalone installer', { s
   assert.equal(api.run('--install-language', 'assemblyscript', '--npm-cli', npmCli), 0);
   assert.ok(output.at(-1).includes(process.execPath.replaceAll("'", windows ? "''" : "'\"'\"'")));
   assert.ok(output.at(-1).includes("--with assemblyscript '<retained-run>' run"));
+  assert.equal(api.run('--install-language', 'go'), 0);
+  assert.ok(output.at(-1).includes("--with go '<retained-run>' run"));
   const python = windows ? 'py' : 'python3';
   const pyArgs = windows ? ['-3.12', '-B'] : ['-B'];
   const expected = [
@@ -347,6 +349,7 @@ test('Explicit optional installs call only the chosen standalone installer', { s
     ...(windows && process.arch === 'arm64' ? [] : [[python, [...pyArgs, join(checkout, 'install-tinygo.py'), '--install']]]),
     [python, [...pyArgs, join(checkout, 'install-zig.py'), '--install']],
     [python, ['-I', ...pyArgs, join(checkout, 'install-assemblyscript.py'), '--install', '--node', process.execPath, '--npm-cli', npmCli]],
+    [python, [...pyArgs, join(checkout, 'install-go.py'), '--install']],
   ];
   assert.deepEqual(installers.map(([file, args, options]) => {
     assert.deepEqual(options, { cwd: checkout, stdio: 'inherit', shell: false });
@@ -371,7 +374,7 @@ test('native pinned receipt survives selection and use from two fresh shells', {
     copyFileSync(join(root, name), join(checkout, name));
   }
   mkdirSync(join(checkout, 'scripts'));
-  copyFileSync(join(root, 'scripts', pinFile), join(checkout, 'scripts', pinFile));
+  for (const name of [pinFile, 'install-python-toolchain.mjs', 'python-toolchain-pins.json', 'official-pins-go.json']) copyFileSync(join(root, 'scripts', name), join(checkout, 'scripts', name));
   const session = () => mkdtempSync(join(checkout, 'new shell '));
   const first = session();
   const second = session();
