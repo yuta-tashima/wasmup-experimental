@@ -339,6 +339,13 @@ test('Explicit optional installs call only the chosen standalone installer', { s
   assert.ok(output.at(-1).includes("--with assemblyscript '<retained-run>' run"));
   assert.equal(api.run('--install-language', 'go'), 0);
   assert.ok(output.at(-1).includes("--with go '<retained-run>' run"));
+  const fortranHost=windows?process.arch==='x64':['linux','darwin'].includes(process.platform)&&['x64','arm64'].includes(process.arch);
+  if(fortranHost){
+    assert.equal(api.run('--install-language','fortran'),0);
+    assert.ok(output.at(-1).includes("--with fortran '<retained-run>' run"));
+  }else{
+    assert.throws(()=>api.run('--install-language','fortran'),/No native Fortran installer/);
+  }
   const python = windows ? 'py' : 'python3';
   const pyArgs = windows ? ['-3.12', '-B'] : ['-B'];
   const expected = [
@@ -350,6 +357,7 @@ test('Explicit optional installs call only the chosen standalone installer', { s
     [python, [...pyArgs, join(checkout, 'install-zig.py'), '--install']],
     [python, ['-I', ...pyArgs, join(checkout, 'install-assemblyscript.py'), '--install', '--node', process.execPath, '--npm-cli', npmCli]],
     [python, [...pyArgs, join(checkout, 'install-go.py'), '--install']],
+    ...(fortranHost?[[python,[...pyArgs,join(checkout,'install-fortran.py'),'--install']]]:[]),
   ];
   assert.deepEqual(installers.map(([file, args, options]) => {
     assert.deepEqual(options, { cwd: checkout, stdio: 'inherit', shell: false });

@@ -20,3 +20,10 @@ test('standard Go has a distinct menu entry from TinyGo',async()=>{
  assert.deepEqual(await f.run(),['--install-languages','go']);
  assert.ok(f.prompts.some(s=>s.includes('standard compiler; independent of TinyGo')));
 });
+
+test('Fortran appears on five installer candidate hosts',async()=>{
+ const eligible=(process.platform==='win32'&&process.arch==='x64')||(['linux','darwin'].includes(process.platform)&&['x64','arm64'].includes(process.arch));
+ const f=fixture(eligible?['10','y']:['']);
+ assert.deepEqual(await f.run(),eligible?['--install-languages','fortran']:null);
+ assert.equal(f.prompts.some(s=>s.includes('fortran (experimental;')),eligible);
+});

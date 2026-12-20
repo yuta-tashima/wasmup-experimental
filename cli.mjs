@@ -20,6 +20,7 @@ import { buildCobol } from './cobol-experimental.mjs';
 import { buildPython } from './python-single-file.mjs';
 import { buildPythonProject } from './python-project.mjs';
 import { buildStandardGo, selectStandardGo } from './go-standard.mjs';
+import { buildFortran, fortranSource, selectFortran } from './fortran-experimental.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const sdk = join(root, '.toolchains', 'wasi-sdk', 'wasi-sdk-34.0-x86_64-windows');
@@ -154,7 +155,7 @@ export function main(args) {
     try { return setupUser(args.slice(1), join(root, 'cli.mjs')); }
     catch (error) { console.error('User setup failed: ' + error.message); return 2; }
   }
-  let selected, rustRoot, tinygoRoot, zigRoot, asRoot, goRoot;
+  let selected, rustRoot, tinygoRoot, zigRoot, asRoot, goRoot, fortranCompiler, fortranAssembler;
   let guestArgs = []; const guestDirs = [];
   const positional = [];
   for (let i = 0; i < args.length; i++) {
@@ -180,6 +181,14 @@ export function main(args) {
         if (!statSync(host).isDirectory()) throw new Error('not a directory');
         guestDirs.push(host + '::' + parts[1]);
       } catch (error) { console.error('Invalid --dir: ' + error.message); return 2; }
+      continue;
+    }
+    if (args[i] === '--fortran-compiler' || args[i] === '--fortran-wasm-as') {
+      const option = args[i], compiler = option === '--fortran-compiler';
+      if ((compiler ? fortranCompiler : fortranAssembler) || !args[i+1] || args[i+1].startsWith('--')) {
+        console.error(option + ' requires one absolute executable path'); return 2;
+      }
+      if (compiler) fortranCompiler = args[++i]; else fortranAssembler = args[++i];
       continue;
     }
     if (args[i] === '--go-root') {
@@ -209,6 +218,12 @@ export function main(args) {
     }
     try { selected = option === '--selection-file' ? userSelection(args[++i]) : sandboxToolchain(args[++i]); }
     catch (error) { console.error('Invalid ' + option + ': ' + error.message); return 2; }
+  }
+  if (fortranCompiler || fortranAssembler) {
+    if (goRoot || asRoot || zigRoot || tinygoRoot || rustRoot) {
+      console.error('Fortran experimental tool selection cannot be combined with another language tool selection'); return 2;
+    }
+    return executeFortran(positional, selected, fortranCompiler, fortranAssembler, guestDirs, guestArgs);
   }
   if (asRoot) {
     const [action, input] = positional;
@@ -242,6 +257,31 @@ export function main(args) {
   if (guestDirs.length && !((positional.length === 2 || (positional.length > 2 && positional[0] === 'run' && positional.slice(1).every(file => ['.cob','.cbl'].includes(extname(file).toLowerCase())))) && ((positional[0] === 'run' && ['.py','.cob','.cbl'].includes(extname(positional[1]).toLowerCase())) || (positional[0] === 'run-project' && basename(positional[1]) === 'pyproject.toml')))) { console.error('--dir requires run <file.py|file.cob|file.cbl> or run-project <pyproject.toml>'); return 2; }
   return execute(positional, selected, guestArgs, guestDirs);
 }
+// Fortran is intentionally opt-in and does not affect other language adapters.
+function executeFortran(args, selected, compiler, assembler, guestDirs, guestArgs) {
+  const [action,input]=args;
+  const doctor=action==='doctor'&&args.length===1;
+  if(!selected||!compiler||!assembler||guestDirs.length||guestArgs.length||
+    (!doctor&&!(args.length===2&&['build','run'].includes(action)&&fortranSource(input)))) {
+    console.error('Fortran experimental requires selected common runtime, both absolute --fortran-compiler and --fortran-wasm-as paths, and doctor/build/run <file.f|file.f90>; no guest arguments or directory mappings');
+    return 2;
+  }
+  let tool;
+  try { tool=selectFortran(compiler,assembler); }
+  catch(error) { console.error('Invalid Fortran tools: '+error.message); return 2; }
+  if(doctor) {
+    const ready=commandAvailable('wasmtime',selected);
+    console.log('fortran: available (experimental LFortran '+tool.version+' WAT, Binaryen '+tool.assemblerVersion+'; compilation not tested by doctor)');
+    console.log('wasmtime: '+(ready?'available':'missing'));
+    return ready?0:3;
+  }
+  if(action==='run'&&!commandAvailable('wasmtime',selected)) {
+    console.error('Wasmtime is not available in the selected toolchain'); return 3;
+  }
+  try { return finishSelectedBuild(buildFortran(input,selected,tool),action==='run',selected,{label:'Fortran experimental'}); }
+  catch(error) { console.error('Fortran build failed: '+error.message); return 1; }
+}
+
 // An explicit standard Go selection does not change the TinyGo default.
 function executeStandardGo(args, selected, goRoot, guestArgs, guestDirs) {
   const [action, input] = args;
@@ -355,10 +395,11 @@ function execute(args, selected, guestArgs, guestDirs = []) {
     return ['linux-x64', 'linux-arm64', 'macos-arm64', 'macos-x64','windows-arm64'].includes(selected?.platform) && missing ? 3 : 0;
   }
   if (!['build', 'run'].includes(action) || !input) {
-    console.error('Usage: wasmup [--toolchain-root <install-run-directory> | --selection-file <selection.json>] [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--zig-root <zig-run>] doctor | build <file.c|file.cpp|file.rs|file.go|file.zig|file.py> | run <source-file|file.wasm>\nStandard Go (opt-in): with --toolchain-root or --selection-file, add --go-root <absolute Go SDK directory> before doctor, build/run <file.go>, or build-project/run-project <go.mod>. Without --go-root, .go retains TinyGo behavior.\nPython (optional, WASI Preview 2): set WASMUP_COMPONENTIZE_PY to the componentize-py 0.26.0 executable and WASMUP_PYTHON_WIT to its WIT directory (absolute paths). Use doctor, build-project <pyproject.toml>, run-project <pyproject.toml>, build <file.py>, or run <file.py> [--dir host-directory::/guest-directory] [-- <guest args>].\nWith a selected toolchain: --as-root <assemblyscript-run> doctor | build <file.ts> | run <file.ts> | build-project <wasmup-as.json> | run-project <wasmup-as.json>\nWith a selected toolchain: build-project <wasmup.json|Cargo.toml|go.mod|build.zig> | run-project <wasmup.json|Cargo.toml|go.mod|build.zig>\nWith selected C/C++, Rust and TinyGo toolchains: build-project <wasmup-polyglot.json> | run-project <wasmup-polyglot.json> [-- <guest args>]\nWith a selected toolchain and WASMUP_CMAKE/WASMUP_NINJA: build-cmake <CMakeLists.txt> <target> | run-cmake <CMakeLists.txt> <target>\nOpt-in setup: node cli.mjs setup-user <successful-run> [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--user-directory <fresh-absolute-directory>]');
+    console.error('Usage: wasmup [--toolchain-root <install-run-directory> | --selection-file <selection.json>] [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--zig-root <zig-run>] doctor | build <file.c|file.cpp|file.rs|file.go|file.zig|file.py> | run <source-file|file.wasm>\nStandard Go (opt-in): with --toolchain-root or --selection-file, add --go-root <absolute Go SDK directory> before doctor, build/run <file.go>, or build-project/run-project <go.mod>. Without --go-root, .go retains TinyGo behavior.\nFortran (experimental): use --toolchain-root or --selection-file plus --fortran-compiler <absolute lfortran> --fortran-wasm-as <absolute wasm-as> doctor/build/run <file.f|file.f90>. Single-file output only; no guest arguments or directory mappings.\nPython (optional, WASI Preview 2): set WASMUP_COMPONENTIZE_PY to the componentize-py 0.26.0 executable and WASMUP_PYTHON_WIT to its WIT directory (absolute paths). Use doctor, build-project <pyproject.toml>, run-project <pyproject.toml>, build <file.py>, or run <file.py> [--dir host-directory::/guest-directory] [-- <guest args>].\nWith a selected toolchain: --as-root <assemblyscript-run> doctor | build <file.ts> | run <file.ts> | build-project <wasmup-as.json> | run-project <wasmup-as.json>\nWith a selected toolchain: build-project <wasmup.json|Cargo.toml|go.mod|build.zig> | run-project <wasmup.json|Cargo.toml|go.mod|build.zig>\nWith selected C/C++, Rust and TinyGo toolchains: build-project <wasmup-polyglot.json> | run-project <wasmup-polyglot.json> [-- <guest args>]\nWith a selected toolchain and WASMUP_CMAKE/WASMUP_NINJA: build-cmake <CMakeLists.txt> <target> | run-cmake <CMakeLists.txt> <target>\nOpt-in setup: node cli.mjs setup-user <successful-run> [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--user-directory <fresh-absolute-directory>]');
     return 2;
   }
   const file = resolve(input);
+  if (fortranSource(file)) { console.error('Fortran experimental requires --toolchain-root or --selection-file plus --fortran-compiler and --fortran-wasm-as'); return 2; }
   if (['.cob','.cbl'].includes(extname(file).toLowerCase())) {
     if (!process.env.WASMUP_COBOL_BASH) { console.error('COBOL experimental backend is not configured.'); return 3; }
     if (selected || !args.slice(1).every(file => ['.cob','.cbl'].includes(extname(file).toLowerCase()))) { console.error('COBOL experimental: local toolchain and COBOL sources only'); return 2; }

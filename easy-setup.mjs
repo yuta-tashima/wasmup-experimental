@@ -7,6 +7,8 @@ import { checkInstaller, checkSession, ordinaryAncestors, ordinaryPath, privateD
 import { parseProjectManifest } from './project-build.mjs';
 import { sandboxToolchain } from './sandbox-toolchain.mjs';
 import { standardGoSdkFromReceipt } from './go-standard.mjs';
+import { fortranToolsFromReceipt } from './fortran-experimental.mjs';
+import { fortranInstallerHost } from './language-selection.mjs';
 
 const windows = process.platform === 'win32';
 const prefix = 'easy-c-cpp-';
@@ -20,6 +22,7 @@ const languages = new Map([
   ['zig', ['--zig-root', 'hello.zig', 'ZIG-SETUP.md']],
   ['assemblyscript', ['--as-root', 'hello_as.ts', 'AS-SETUP.md']],
   ['go', ['--go-root', 'hello_go.go', 'GO-SETUP.md']],
+  ['fortran', ['--fortran-compiler', 'research/fortran/hello.f90', 'FORTRAN-SETUP.md']],
 ]);
 const languageNames = [...languages.keys()].join('|');
 const withUsage = '--with <' + languageNames + '> <run-or-result.json>';
@@ -204,6 +207,10 @@ export function easySetup(args, root, { installerName, rustInstaller, runPrefix,
   if ((optional?.language === 'tinygo' || (installLanguage && input === 'tinygo')) && windows && process.arch === 'arm64') {
     throw new Error('Native TinyGo is unavailable on Windows ARM64');
   }
+  if ((optional?.language === 'fortran' || (installLanguage && input === 'fortran')) && !fortranInstallerHost()) {
+    throw new Error('No native Fortran installer for this host');
+  }
+  if (optional?.language === 'fortran' && ['build-project','run-project'].includes(action)) throw new Error('Fortran supports single-file commands only');
   const installRequested = action === '--install-c-cpp';
   const selectRequested = action === '--select-c-cpp';
   const checkRequested = action === '--check';
@@ -269,6 +276,13 @@ export function easySetup(args, root, { installerName, rustInstaller, runPrefix,
     if (optional) {
       const [option] = languages.get(optional.language);
       let tool = receiptRoot(optional.receipt);
+      if (optional.language === 'fortran') {
+        const tools = atStage('Validate Fortran receipt', () => {
+          ordinaryAncestors(tool);
+          return fortranToolsFromReceipt(tool);
+        });
+        return runCli(['--toolchain-root', selected.root, option, tools.compiler, '--fortran-wasm-as', tools.assembler, ...command]);
+      }
       if (optional.language === 'go') {
         tool = atStage('Validate standard Go receipt', () => {
           ordinaryAncestors(tool);

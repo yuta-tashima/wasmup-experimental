@@ -1,0 +1,81 @@
+name: Experimental Fortran native POSIX qualification
+
+on:
+  push:
+    branches: [ci/fortran-native-20261220]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  posix:
+    # This qualification runs only on a public candidate branch.
+    if: ${{ !github.event.repository.private && github.ref == 'refs/heads/ci/fortran-native-20261220' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            host: linux/x64
+            arch: x64
+          - runner: ubuntu-24.04-arm
+            host: linux/arm64
+            arch: arm64
+          - runner: macos-15-intel
+            host: darwin/x64
+            arch: x64
+          - runner: macos-15
+            host: darwin/arm64
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+          architecture: ${{ matrix.arch }}
+      - name: Native host and read-only installer plan
+        shell: bash
+        env:
+          EXPECTED_HOST: ${{ matrix.host }}
+        run: |
+          set -euo pipefail
+          cd "$(pwd -P)"
+          test "$(id -u)" != 0
+          test "$(node -p "process.platform+'/'+process.arch")" = "$EXPECTED_HOST"
+          test ! -e .sandbox && test ! -L .sandbox
+          python3 -B test_install_fortran.py
+          plan="$(python3 -B install-fortran.py --plan)"
+          node -e 'const p=JSON.parse(process.argv[1]); if(p.host!==process.argv[2]||p.assets.length!==p.packageCount+2)process.exit(1)' "$plan" "$EXPECTED_HOST"
+          test "$(node setup.mjs --plan-languages fortran)" = "SELECTED: --install-language fortran"
+          test ! -e .sandbox && test ! -L .sandbox
+      - name: Ordinary-user fresh install and runtime qualification
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$(pwd -P)"
+          time node setup.mjs --install-c-cpp
+          time node setup.mjs --install-languages fortran
+          shopt -s nullglob
+          common_runs=(.sandbox/linux-c-hello-* .sandbox/macos-c-hello-*)
+          fortran_runs=(.sandbox/fortran-setup-*)
+          selections=(.sandbox/easy-c-cpp-*/selection.json)
+          test "${#common_runs[@]}" = 1 && test "${#fortran_runs[@]}" = 1 && test "${#selections[@]}" = 1
+          common="$(cd "${common_runs[0]}" && pwd -P)"
+          fortran="$(cd "${fortran_runs[0]}" && pwd -P)"
+          selection="${selections[0]}"
+          export WASMUP_FORTRAN_COMMON_ROOT="$common"
+          export WASMUP_FORTRAN_COMPILER="$(node --input-type=module -e 'import {fortranToolsFromReceipt} from "./fortran-experimental.mjs"; console.log(fortranToolsFromReceipt(process.argv[1]).compiler)' "$fortran")"
+          export WASMUP_FORTRAN_WASM_AS="$(node --input-type=module -e 'import {fortranToolsFromReceipt} from "./fortran-experimental.mjs"; console.log(fortranToolsFromReceipt(process.argv[1]).assembler)' "$fortran")"
+          node setup.mjs --selection-file "$selection" --with fortran "$fortran" doctor
+          output="$(node setup.mjs --selection-file "$selection" --with fortran "$fortran" run research/fortran/hello.f90)"
+          grep -Fx 'Hello from Fortran WASMUP' <<<"$output"
+          output="$(node setup.mjs --selection-file "$selection" --with fortran "$fortran" run research/fortran/numerical.f90)"
+          grep -Fx '55' <<<"$output"
+          export WASMUP_EASY_SETUP_TEST_RECEIPT="$common"
+          node --test --test-concurrency=1 fortran-experimental.test.mjs fortran-experimental.integration.test.mjs language-selection.test.mjs language-menu.test.mjs easy-setup.test.mjs cli.test.mjs
+          echo FORTRAN_NATIVE_PASS

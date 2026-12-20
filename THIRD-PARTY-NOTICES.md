@@ -72,3 +72,29 @@ No upstream archive, installed tool, generated modified runtime source, runtime 
 ## Standard Go development addition (2026-12-20)
 
 Go 1.27.4 is an upstream SDK obtained from the official Go download service or a verified retained archive. See the [Go license](https://go.dev/LICENSE) (BSD-style); preserve its included copyright and third-party notices. Standard Go is used as an external compiler, not redistributed in this source-only WASMUP repository. This reference does not establish that every generated Wasm or bundled dependency is cleared for redistribution.
+
+
+## Experimental Fortran qualification candidate (2026-12-20)
+
+LFortran 0.71.0 (BSD-3-Clause) and Binaryen 133 (Apache-2.0) are external
+upstream tools. See [LFortran](https://github.com/lfortran/lfortran),
+[Binaryen](https://github.com/WebAssembly/binaryen) and the
+[Micromamba releases](https://github.com/mamba-org/micromamba-releases).
+The Windows x64 installer uses the exact pinned micromamba bootstrap
+and conda-forge package lock in scripts/official-pins-fortran-win-x64.json.
+The 15 packages have their own notices and terms, including bundled
+Microsoft runtime components. Preserve their installed notices.
+The source-only installer does not redistribute downloaded binaries.
+Individual exact-version third-party terms and generated/linked runtime
+code have not yet been cleared for redistribution; review before release.
+
+
+The 2026-12-20 POSIX solver records package-declared license metadata in
+the POSIX lock. macOS declarations include BSD-2/3-Clause, MIT, ISC,
+Zlib, X11, Apache-2.0 (libcxx with LLVM exception), MPL-2.0 (zeromq).
+Windows installed conda metadata also declares Microsoft Windows SDK 10
+and Visual C++ runtime license references (ucrt, vc14_runtime, vcomp14).
+Linux compiler packages declare BSD-3-Clause but package-level metadata
+does not inventory statically bundled dependencies. This is a preliminary
+inventory, not a finding that all generated or bundled artifacts may be
+redistributed. The candidate contains only WASMUP source and metadata.

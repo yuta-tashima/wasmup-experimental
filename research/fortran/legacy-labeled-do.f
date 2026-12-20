@@ -1,0 +1,8 @@
+      PROGRAM LEGACY
+      INTEGER I, TOTAL
+      TOTAL = 0
+      DO 100 I=1,5
+      TOTAL=TOTAL+I
+  100 CONTINUE
+      PRINT *, TOTAL
+      END

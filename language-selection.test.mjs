@@ -14,3 +14,12 @@ test('standard Go is independently selectable on six native host targets',()=>{
   assert.deepEqual(languagePlan(['--install-languages','go'],host,arch),[['--install-language','go']]);
  }
 });
+
+test('Fortran is independently selectable on five native installer candidates',()=>{
+ assert.deepEqual(languagePlan(['--install-languages','fortran'],'win32','x64'),[['--install-language','fortran']]);
+ assert.deepEqual(languagePlan(['--plan-languages','c','fortran'],'win32','x64'),[['--install-c-cpp'],['--install-language','fortran']]);
+ for(const host of ['win32','linux','darwin'])for(const arch of ['x64','arm64']){
+  if(host==='win32'&&arch==='arm64')assert.throws(()=>languagePlan(['--install-languages','fortran'],host,arch),/No native Fortran installer/);
+  else assert.deepEqual(languagePlan(['--install-languages','fortran'],host,arch),[['--install-language','fortran']]);
+ }
+});
