@@ -230,3 +230,7 @@ The source distribution includes the MIT license and third-party notices.
 Toolchains and their archives are fetched directly from upstream when
 requested. Receipts stay with installed tools; new Python and Jco receipts store relative toolchain paths.
 [Upstream notices](THIRD-PARTY-NOTICES.md) · [License review](LICENSE-REVIEW.md)
+
+### Experimental Lua (WASI Preview 1)
+
+Lua 5.5.1 packages the upstream interpreter with a single Lua source. Opt in with --install-language lua. See [Lua setup](LUA-SETUP.md) for Windows x64 local qualification and the remaining six-host testing.

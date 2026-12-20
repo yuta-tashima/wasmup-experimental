@@ -26,6 +26,7 @@ const languages = new Map([
   ['fortran', ['--fortran-compiler', 'research/fortran/hello.f90', 'FORTRAN-SETUP.md']],
   ['javascript', ['--jco-cli', 'research/javascript/console-cli.js', 'JAVASCRIPT-SETUP.md']],
   ['typescript', ['--jco-cli', 'research/javascript/console-cli.ts', 'JAVASCRIPT-SETUP.md']],
+  ['lua', ['--lua-root', 'research/lua/hello.lua', 'LUA-SETUP.md']],
 ]);
 const languageNames = [...languages.keys()].join('|');
 const withUsage = '--with <' + languageNames + '> <run-or-result.json>';
@@ -224,6 +225,10 @@ export function easySetup(args, root, { installerName, rustInstaller, runPrefix,
   if ((optional?.language === 'fortran' || (installLanguage && input === 'fortran')) && !fortranInstallerHost()) {
     throw new Error('No native Fortran installer for this host');
   }
+  const luaOptional=optional?.language==='lua';
+  if((luaOptional||(installLanguage&&input==='lua'))&&!jcoInstallerHost())throw Error('No native Lua installer candidate for this host');
+  if(luaOptional&&['build-project','run-project'].includes(action))throw Error('Lua supports single-file commands only');
+  if(luaOptional&&['build','run'].includes(action)&&!String(input||'').toLowerCase().endsWith('.lua'))throw Error('Expected a Lua source file');
   const jcoOptional=['javascript','typescript'].includes(optional?.language);
   if ((jcoOptional || (installLanguage&&['javascript','typescript'].includes(input)))&&!jcoInstallerHost())throw Error('No native Jco installer candidate for this host');
   if(jcoOptional&&['build-project','run-project'].includes(action))throw Error('Jco experimental requires a source module and explicit WIT world');
@@ -235,7 +240,7 @@ export function easySetup(args, root, { installerName, rustInstaller, runPrefix,
   if ((args[0] === '--selection-file' && (!explicit || explicit.startsWith('--') || !(installRequested || actions.includes(action)))) ||
       ((installRequested || checkRequested || action === 'doctor') && command.length !== 1) ||
       ((selectRequested || (actions.includes(action) && action !== 'doctor')) &&
-        (!input?.trim() || (command.length !== 2 && !((optional?.language === 'go' && ['run','run-project'].includes(action) || jcoOptional&&action==='run'&&command[2]==='--') && command.length > 2)))) ||
+        (!input?.trim() || (command.length !== 2 && !((optional?.language === 'go' && ['run','run-project'].includes(action) || jcoOptional&&action==='run'&&command[2]==='--' || luaOptional&&action==='run'&&['--','--dir'].includes(command[2])) && command.length > 2)))) ||
       (selectRequested && input.startsWith('--')) ||
       !(installRequested || selectRequested || checkRequested || installLanguage || actions.includes(action))) {
     throw new Error('Usage: node setup.mjs --check | --select-c-cpp <successful-run-or-result.json>\n' +
@@ -305,6 +310,7 @@ export function easySetup(args, root, { installerName, rustInstaller, runPrefix,
         });
         return runCli(['--toolchain-root', selected.root, option, tools.compiler, '--fortran-wasm-as', tools.assembler, ...command]);
       }
+      if (luaOptional) ordinaryAncestors(tool);
       if (optional.language === 'go') {
         tool = atStage('Validate standard Go receipt', () => {
           ordinaryAncestors(tool);

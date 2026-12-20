@@ -22,6 +22,7 @@ import { buildPythonProject } from './python-project.mjs';
 import { buildStandardGo, selectStandardGo } from './go-standard.mjs';
 import { buildFortran, fortranSource, selectFortran } from './fortran-experimental.mjs';
 import { buildJavaScript, javascriptSource, selectJco } from './javascript-experimental.mjs';
+import { buildLua, luaSource, luaSourcesFromReceipt } from './lua-experimental.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const sdk = join(root, '.toolchains', 'wasi-sdk', 'wasi-sdk-34.0-x86_64-windows');
@@ -156,10 +157,15 @@ export function main(args) {
     try { return setupUser(args.slice(1), join(root, 'cli.mjs')); }
     catch (error) { console.error('User setup failed: ' + error.message); return 2; }
   }
-  let selected, rustRoot, tinygoRoot, zigRoot, asRoot, goRoot, fortranCompiler, fortranAssembler, jcoCli, jsWit, jsBackend;
+  let selected, rustRoot, tinygoRoot, zigRoot, asRoot, goRoot, fortranCompiler, fortranAssembler, jcoCli, jsWit, jsBackend, luaRoot;
   let guestArgs = []; const guestDirs = [];
   const positional = [];
   for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--lua-root') {
+      if(luaRoot||!args[i+1]||args[i+1].startsWith('--')) {console.error('--lua-root requires one absolute installer run');return 2;}
+      luaRoot=args[++i];continue;
+    }
+    if(args[i]==='--'&&luaRoot&&positional.length===2&&positional[0]==='run'&&luaSource(positional[1])) {guestArgs=args.slice(i+1);break;}
     if (args[i] === '--' && jcoCli && positional.length === 2 && positional[0] === 'run' && javascriptSource(positional[1])) {
       guestArgs = args.slice(i + 1); break;
     }
@@ -232,6 +238,10 @@ export function main(args) {
     try { selected = option === '--selection-file' ? userSelection(args[++i]) : sandboxToolchain(args[++i]); }
     catch (error) { console.error('Invalid ' + option + ': ' + error.message); return 2; }
   }
+  if(luaRoot) {
+    if(jcoCli||jsWit||jsBackend||fortranCompiler||fortranAssembler||goRoot||asRoot||zigRoot||tinygoRoot||rustRoot){console.error('Lua cannot be combined with another language selection');return 2;}
+    return executeLua(positional,selected,luaRoot,guestArgs,guestDirs);
+  }
   if (jcoCli || jsWit || jsBackend) {
     if (goRoot || asRoot || zigRoot || tinygoRoot || rustRoot || fortranCompiler || fortranAssembler) {
       console.error('Jco experimental selection cannot be combined with another language tool selection'); return 2;
@@ -276,6 +286,26 @@ export function main(args) {
   if (guestDirs.length && !((positional.length === 2 || (positional.length > 2 && positional[0] === 'run' && positional.slice(1).every(file => ['.cob','.cbl'].includes(extname(file).toLowerCase())))) && ((positional[0] === 'run' && ['.py','.cob','.cbl'].includes(extname(positional[1]).toLowerCase())) || (positional[0] === 'run-project' && basename(positional[1]) === 'pyproject.toml')))) { console.error('--dir requires run <file.py|file.cob|file.cbl> or run-project <pyproject.toml>'); return 2; }
   return execute(positional, selected, guestArgs, guestDirs);
 }
+function executeLua(args, selected, root, guestArgs, guestDirs) {
+  const [action,input]=args;
+  const doctor=action==='doctor'&&args.length===1;
+  if(!selected||(!doctor&&!(args.length===2&&['build','run'].includes(action)&&luaSource(input)))||
+      (action!=='run'&&(guestArgs.length||guestDirs.length))) {
+    console.error('Lua experimental requires selected common tools, --lua-root <absolute installer run>, doctor/build/run <file.lua> [--dir host::/guest] [-- guest args]');
+    return 2;
+  }
+  let tool;
+  try{tool=luaSourcesFromReceipt(root);}catch(error){console.error('Invalid Lua selection: '+error.message);return 2;}
+  if(doctor){
+    const ready=commandAvailable('clang',selected)&&commandAvailable('wasmtime',selected);
+    console.log('Lua '+tool.version+' sources verified; compilation not tested by doctor');
+    return ready?0:3;
+  }
+  if(!commandAvailable('clang',selected)||(action==='run'&&!commandAvailable('wasmtime',selected)))return 3;
+  try{return finishSelectedBuild(buildLua(input,selected,tool),action==='run',selected,{label:'Lua experimental',guestArgs,guestDirs});}
+  catch(error){console.error('Lua build failed: '+error.message);return 1;}
+}
+
 // Jco is opt-in: .ts keeps its previous AssemblyScript interpretation without this selection.
 function executeJavaScript(args, selected, entry, wit, backend, guestArgs, guestDirs) {
   const [action,input]=args;
@@ -438,10 +468,11 @@ function execute(args, selected, guestArgs, guestDirs = []) {
     return ['linux-x64', 'linux-arm64', 'macos-arm64', 'macos-x64','windows-arm64'].includes(selected?.platform) && missing ? 3 : 0;
   }
   if (!['build', 'run'].includes(action) || !input) {
-    console.error('Usage: wasmup [--toolchain-root <install-run-directory> | --selection-file <selection.json>] [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--zig-root <zig-run>] doctor | build <file.c|file.cpp|file.rs|file.go|file.zig|file.py> | run <source-file|file.wasm>\nStandard Go (opt-in): with --toolchain-root or --selection-file, add --go-root <absolute Go SDK directory> before doctor, build/run <file.go>, or build-project/run-project <go.mod>. Without --go-root, .go retains TinyGo behavior.\nJco JavaScript/TypeScript (experimental): with selected common tools, explicit --jco-cli <absolute Jco path> --js-wit <absolute WIT path> [--js-backend starlingmonkey|quickjs] doctor/build/run <file.js|file.ts> [-- <guest args>].\nFortran (experimental): use --toolchain-root or --selection-file plus --fortran-compiler <absolute lfortran> --fortran-wasm-as <absolute wasm-as> doctor/build/run <file.f|file.f90>. Single-file output only; no guest arguments or directory mappings.\nPython (optional, WASI Preview 2): set WASMUP_COMPONENTIZE_PY to the componentize-py 0.26.0 executable and WASMUP_PYTHON_WIT to its WIT directory (absolute paths). Use doctor, build-project <pyproject.toml>, run-project <pyproject.toml>, build <file.py>, or run <file.py> [--dir host-directory::/guest-directory] [-- <guest args>].\nWith a selected toolchain: --as-root <assemblyscript-run> doctor | build <file.ts> | run <file.ts> | build-project <wasmup-as.json> | run-project <wasmup-as.json>\nWith a selected toolchain: build-project <wasmup.json|Cargo.toml|go.mod|build.zig> | run-project <wasmup.json|Cargo.toml|go.mod|build.zig>\nWith selected C/C++, Rust and TinyGo toolchains: build-project <wasmup-polyglot.json> | run-project <wasmup-polyglot.json> [-- <guest args>]\nWith a selected toolchain and WASMUP_CMAKE/WASMUP_NINJA: build-cmake <CMakeLists.txt> <target> | run-cmake <CMakeLists.txt> <target>\nOpt-in setup: node cli.mjs setup-user <successful-run> [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--user-directory <fresh-absolute-directory>]');
+    console.error('Usage: wasmup [--toolchain-root <install-run-directory> | --selection-file <selection.json>] [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--zig-root <zig-run>] doctor | build <file.c|file.cpp|file.rs|file.go|file.zig|file.py> | run <source-file|file.wasm>\nStandard Go (opt-in): with --toolchain-root or --selection-file, add --go-root <absolute Go SDK directory> before doctor, build/run <file.go>, or build-project/run-project <go.mod>. Without --go-root, .go retains TinyGo behavior.\nLua (experimental): with selected common tools, --lua-root <absolute installer run> doctor/build/run <file.lua> [--dir host::/guest] [-- guest args].\nJco JavaScript/TypeScript (experimental): with selected common tools, explicit --jco-cli <absolute Jco path> --js-wit <absolute WIT path> [--js-backend starlingmonkey|quickjs] doctor/build/run <file.js|file.ts> [-- <guest args>].\nFortran (experimental): use --toolchain-root or --selection-file plus --fortran-compiler <absolute lfortran> --fortran-wasm-as <absolute wasm-as> doctor/build/run <file.f|file.f90>. Single-file output only; no guest arguments or directory mappings.\nPython (optional, WASI Preview 2): set WASMUP_COMPONENTIZE_PY to the componentize-py 0.26.0 executable and WASMUP_PYTHON_WIT to its WIT directory (absolute paths). Use doctor, build-project <pyproject.toml>, run-project <pyproject.toml>, build <file.py>, or run <file.py> [--dir host-directory::/guest-directory] [-- <guest args>].\nWith a selected toolchain: --as-root <assemblyscript-run> doctor | build <file.ts> | run <file.ts> | build-project <wasmup-as.json> | run-project <wasmup-as.json>\nWith a selected toolchain: build-project <wasmup.json|Cargo.toml|go.mod|build.zig> | run-project <wasmup.json|Cargo.toml|go.mod|build.zig>\nWith selected C/C++, Rust and TinyGo toolchains: build-project <wasmup-polyglot.json> | run-project <wasmup-polyglot.json> [-- <guest args>]\nWith a selected toolchain and WASMUP_CMAKE/WASMUP_NINJA: build-cmake <CMakeLists.txt> <target> | run-cmake <CMakeLists.txt> <target>\nOpt-in setup: node cli.mjs setup-user <successful-run> [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--user-directory <fresh-absolute-directory>]');
     return 2;
   }
   const file = resolve(input);
+  if (luaSource(file)) {console.error('Lua experimental requires --toolchain-root or --selection-file plus --lua-root');return 2;}
   if (fortranSource(file)) { console.error('Fortran experimental requires --toolchain-root or --selection-file plus --fortran-compiler and --fortran-wasm-as'); return 2; }
   if (['.cob','.cbl'].includes(extname(file).toLowerCase())) {
     if (!process.env.WASMUP_COBOL_BASH) { console.error('COBOL experimental backend is not configured.'); return 3; }

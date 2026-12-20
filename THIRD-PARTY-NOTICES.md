@@ -118,3 +118,7 @@ third-party packages, WIT copies, embedded runtime binaries and generated
 components are not distributed. See LICENSE-REVIEW.md for the source-only scope. A complete embedded-runtime
 and output-specific inventory is not established; no redistributed toolchain
 or generated-artifact clearance claimed.
+
+## Experimental Lua (2026-12-20)
+
+Lua 5.5.1 is MIT-licensed upstream software (Lua.org, PUC-Rio). The source-only distribution includes pin metadata and a WASMUP entry adapter, not Lua upstream sources or generated Wasm. The installer fetches and verifies official source; each generated module includes the exact upstream Lua notice in a custom section and a companion LUA-LICENSE.txt. Preserve notices on redistribution; other linked runtime terms need separate review. See [upstream license](https://www.lua.org/license.html).

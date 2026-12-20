@@ -205,3 +205,7 @@ research/javascript/hello-wasi.js and hello-wasi.ts. The native CLI tests
 passed on six hosts, ordinary-user Easy Setup on four POSIX hosts and
 locally on Windows x64; Windows ARM64 ordinary-user Easy Setup has not
 been qualified. See [Jco setup](JAVASCRIPT-SETUP.md).
+
+## Experimental Lua (opt-in)
+
+See [Lua setup](LUA-SETUP.md). Use node setup.mjs --install-language lua; select a retained Lua source receipt using --with lua. A ready common C/C++ selection is required.

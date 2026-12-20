@@ -202,3 +202,7 @@ Upstream references: [Jco](https://github.com/bytecodealliance/jco),
 [QuickJS](https://github.com/quickjs-ng/quickjs),
 [Wizer](https://github.com/bytecodealliance/wizer),
 [componentize-py](https://github.com/bytecodealliance/componentize-py).
+
+## Lua source-only candidate
+
+Lua 5.5.1 is distributed by Lua.org under MIT. The installer verifies the official SHA-256 and every selected upstream source file; no upstream sources or runtime binaries are committed. WASMUP adds only a C entry adapter and explicit ENOSYS stubs for unsupported shell/temporary-file functions. Generated modules embed the upstream Lua notice and write LUA-LICENSE.txt. This does not establish full redistribution clearance for all linked SDK runtime code.
