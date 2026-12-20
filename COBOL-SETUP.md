@@ -53,10 +53,10 @@ Current candidate integration: [GitHub Actions run 50573343141](https://github.c
 
 | Native host | Integrated result | Source-build time |
 | --- | --- | --- |
-| Windows x64 | rc.4 fresh local installation passed; rc.5 integration pending | rc.4: 712 s (11 min 52 s) |
+| Windows x64 | 27 passed, 0 failed, 1 POSIX-only test skipped | 424 s (7 min 4 s) |
 | Linux x64 | 28 passed, 0 failed, 0 skipped | 81 s |
 | Linux ARM64 | 28 passed, 0 failed, 0 skipped | 50 s |
-| macOS Intel | Integration pending | Pending |
+| macOS Intel | C/C++ setup passed; GNU source download timed out on first attempt, retry requested | Pending |
 | macOS ARM64 | 28 passed, 0 failed, 0 skipped | 130 s |
 | Windows ARM64 | Excluded from COBOL | Not applicable |
 
