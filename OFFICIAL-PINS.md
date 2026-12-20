@@ -96,3 +96,7 @@ the matching native host downloads:
 The installers retain their exact version and archive checks. Rustup bootstrap
 pins are in the Rust installers. Windows ARM64 uses the MSVC host distribution;
 TinyGo remains unavailable natively there. No signatures are verified.
+
+## Lua 5.5.1 source pin
+
+Official [Lua download page](https://www.lua.org/download.html), checked 2026-12-20. The [source manifest](scripts/official-pins-lua.json) records the official archive SHA-256 and exact hashes of 59 unmodified extracted C/header files. No signatures were independently verified.

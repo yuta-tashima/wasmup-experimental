@@ -31,7 +31,7 @@ uses relative source paths. Lua is built only when requested.
 
 Windows x64 local qualification: 39 tests passed, none failed, one
 unrelated existing optional fixture skipped (2026-12-20).
-Other five native hosts are candidates pending six-host CI qualification.
+The [six-host native CI](https://github.com/yuta-tashima/wasmup-experimental/actions/runs/50627140824) passed on Windows x64/ARM64, Linux x64/ARM64 and macOS x64/ARM64: 236 passed, 0 failed, 4 intentional skips. Windows hosted runners qualified the source installer and explicit CLI; ordinary-user Easy Setup was exercised on four POSIX hosts and locally on Windows x64, not on Windows ARM64.
 Basic computation, argument table and varargs, protected errors,
 stdin/stdout/stderr, exit status, and explicitly mapped file access passed.
 One Windows x64 guest compile took roughly 8 seconds; every build compiles

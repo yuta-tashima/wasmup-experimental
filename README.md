@@ -1,17 +1,17 @@
-# WASMUP v1.0.0-rc.8
+# WASMUP v1.0.0-rc.9
 
 WASMUP compiles C, C++, Rust, Go (TinyGo or standard Go), Zig, AssemblyScript,
 experimental COBOL and experimental Fortran to WebAssembly for WASI Preview 1
-and runs the result with Wasmtime. Experimental Python, JavaScript and TypeScript
+and runs the result with Wasmtime. Experimental Lua embeds the upstream interpreter and a Lua text source as a WASI Preview 1 command. Experimental Python, JavaScript and TypeScript
 use WASI Preview 2 components. The
 [release candidate notes](RELEASE-NOTES.md) describe the changes from v0.9
 Experimental, the tested platform matrix and the remaining verification.
 
 ## Current status
 
-Source-only prerelease supporting eleven distinct languages and twelve language/toolchain selections (counting TinyGo and standard Go separately). Python, COBOL, Fortran, JavaScript and TypeScript are experimental. Availability varies by native host; this is not an all-language qualification on every platform.
+Source-only prerelease supporting twelve distinct languages and thirteen language/toolchain selections (counting TinyGo and standard Go separately). Python, COBOL, Fortran, JavaScript, TypeScript and Lua are experimental. Availability varies by native host; this is not an all-language qualification on every platform.
 
-The experimental Java preview introduced in rc.2 has been withdrawn. The current source builds on the six-language rc.1 baseline, retains experimental Python support from rc.3, and adds opt-in experimental COBOL. rc.5 extends the native COBOL setup to Linux and macOS. rc.6 adds the opt-in upstream standard Go backend alongside TinyGo; Go remains one language with two compiler choices. rc.7 adds opt-in experimental Fortran on five native hosts. rc.8 adds opt-in experimental JavaScript and TypeScript on six native hosts, sharing the Jco installation. Historical commits and tags are retained; rc.2 is not recommended for use. The [polyglot example](examples/project-polyglot/) is included in this repository.
+The experimental Java preview introduced in rc.2 has been withdrawn. The current source builds on the six-language rc.1 baseline, retains experimental Python support from rc.3, and adds opt-in experimental COBOL. rc.5 extends the native COBOL setup to Linux and macOS. rc.6 adds the opt-in upstream standard Go backend alongside TinyGo; Go remains one language with two compiler choices. rc.7 adds opt-in experimental Fortran on five native hosts. rc.8 adds opt-in experimental JavaScript and TypeScript on six native hosts, sharing the Jco installation. rc.9 adds opt-in experimental Lua 5.5.1. Historical commits and tags are retained; rc.2 is not recommended for use. The [polyglot example](examples/project-polyglot/) is included in this repository.
 
 ## Quick start
 
@@ -65,7 +65,7 @@ node setup.mjs --with rust "/path/to/rust-run/result.json" run hello.rs
 
 Use the [optional-language guide](EASY-SETUP.md#optional-languages) for
 Rust, TinyGo, standard Go, Zig, AssemblyScript, experimental Fortran,
-JavaScript and TypeScript, including direct installer links and
+JavaScript, TypeScript and Lua, including direct installer links and
 the explicit `--install-language` commands.
 
 ### Select languages before installation
@@ -78,7 +78,7 @@ node setup.mjs --plan-languages c cpp rust
 node setup.mjs --install-languages c cpp rust
 ```
 
-C/C++ share one installation step; JavaScript/TypeScript share a separate Jco installation step. COBOL, Fortran and Jco are never selected automatically. AssemblyScript, JavaScript and TypeScript require an absolute npm-cli.js path via --npm-cli. Existing setup commands remain available.
+C/C++ share one installation step; JavaScript/TypeScript share a separate Jco installation step. COBOL, Fortran, Jco and Lua are never selected automatically. AssemblyScript, JavaScript and TypeScript require an absolute npm-cli.js path via --npm-cli. Existing setup commands remain available.
 
 ### Standard Go (opt-in WASI Preview 1)
 
@@ -155,6 +155,24 @@ This is not full Node.js, browser JavaScript or TypeScript project
 compatibility. Type annotations are transpiled but not type-checked.
 See [Jco setup, test scope and limitations](JAVASCRIPT-SETUP.md).
 
+### Experimental Lua (WASI Preview 1)
+
+Lua 5.5.1 packages an upstream Lua interpreter with a single Lua text source
+using the common WASI SDK. It is not an independent Lua compiler.
+Install only when selected:
+
+~~~sh
+node setup.mjs --install-language lua
+node setup.mjs --with lua "<retained-lua-run>/result.json" run research/lua/hello.lua
+~~~
+
+The [six-host Lua CI](https://github.com/yuta-tashima/wasmup-experimental/actions/runs/50627140824) passed 236 tests with zero failures and four intentional Windows hosted-runner skips. Ordinary-user Easy Setup is not qualified on Windows ARM64.
+
+Lua supports command arguments, standard I/O, exit status, protected errors
+and explicitly mapped file access within the tested scope. Shell execution,
+temporary files, native C modules and multi-file project packaging are not
+supported. See [Lua setup](LUA-SETUP.md) for prerequisites and evidence.
+
 ### Experimental COBOL (WASI Preview 1)
 
 COBOL is supported experimentally on native Windows x64, Linux x64/ARM64 and macOS x64/ARM64.
@@ -230,7 +248,3 @@ The source distribution includes the MIT license and third-party notices.
 Toolchains and their archives are fetched directly from upstream when
 requested. Receipts stay with installed tools; new Python and Jco receipts store relative toolchain paths.
 [Upstream notices](THIRD-PARTY-NOTICES.md) · [License review](LICENSE-REVIEW.md)
-
-### Experimental Lua (WASI Preview 1)
-
-Lua 5.5.1 packages the upstream interpreter with a single Lua source. Opt in with --install-language lua. See [Lua setup](LUA-SETUP.md) for Windows x64 local qualification and the remaining six-host testing.

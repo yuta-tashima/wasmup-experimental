@@ -1,3 +1,35 @@
+# WASMUP v1.0.0-rc.9
+
+Adds experimental Lua 5.5.1 (upstream MIT) using WASI SDK 34.0 and Wasmtime
+50.0.1. Twelve distinct languages, thirteen compiler/toolchain selections
+(Go retains both TinyGo and the standard Go compiler).
+
+- Optional Lua installation downloads and verifies the official 398,643-byte
+  archive and 59 upstream source files. No global installation or upstream
+  runtime modification. Embeds a single Lua text file in a WASI Preview 1
+  command with the upstream interpreter; not a separate Lua compiler.
+- [Six native host CI](https://github.com/yuta-tashima/wasmup-experimental/actions/runs/50627140824) on commit d8d782a:
+  Windows x64/ARM64 38 passed and 2 intentional skips each;
+  Linux x64/ARM64 and macOS x64/ARM64 40 passed each.
+  Total 236 passed, 0 failed, 4 skipped. Windows hosted runners cover the
+  source installer and explicit CLI; ordinary-user Easy Setup passed on
+  POSIX hosts and locally on Windows x64, but not qualified on Windows ARM64.
+- Basic calculation, standard I/O, arguments/varargs, protected errors,
+  exit codes and explicit guest file mappings verified. No shell or
+  temporary-file support, native C modules, multi-file packaging, or
+  full standard-library qualification. Modern Wasm exception handling
+  required; syntax errors are detected at guest runtime.
+- Windows x64 local regression: 39 passed, 0 failed, 1 unrelated skipped;
+  the retained-receipt fixture subsequently passed separately. An observed
+  Hello artifact was 328,523 bytes and passed the visible host-path scan.
+- The exact upstream Lua MIT notice is embedded as a custom section and
+  included in the companion LUA-LICENSE.txt. This release distributes
+  WASMUP source and pins only, not upstream sources or generated binaries.
+  See [Lua setup](LUA-SETUP.md) and [license review](LICENSE-REVIEW.md).
+- All previous limitations remain, including unsupported native TinyGo,
+  COBOL and Fortran on Windows ARM64. No claim that every language is
+  qualified on every host or for every standard-library feature.
+
 # WASMUP v1.0.0-rc.8
 
 Adds experimental JavaScript and TypeScript via the upstream Jco 1.44.0
