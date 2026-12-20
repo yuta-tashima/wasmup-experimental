@@ -1,3 +1,17 @@
+# WASMUP v1.0.0-rc.5 (unreleased draft)
+
+Extends opt-in experimental COBOL from Windows x64 to native Linux x64/ARM64 and macOS Intel/Apple Silicon. Windows ARM64 COBOL remains excluded; other language availability is unchanged. Existing rc.4 language selection and experimental Python support are retained.
+
+- Native POSIX compiler and local WASI library build using the same upstream source pins, with platform-specific prerequisites.
+- Private .sandbox creation matching Easy Setup's existing owner/mode requirements; no relaxation of the standard-user security checks.
+- Preserve the GNU utilities selected on macOS instead of overriding their PATH.
+- Integration exercises language selection, fresh COBOL source build, receipt reuse, multi-source calls, decimal arithmetic, arguments and files. See [current evidence](COBOL-SETUP.md#platforms-and-verification).
+- Source-only distribution remains unchanged; generated Wasm and third-party toolchains are not included. See the [COBOL scope and license constraints](COBOL-SETUP.md).
+
+Release gate: the full five-host integration matrix must be reviewed before public release. Windows CI exercises the explicit common-toolchain installation and receipt reuse; fresh standard-user Easy Setup is not covered by that job. Preserve diagnostic history and the rc.4 release; no tag or release creation from this draft.
+
+---
+
 # WASMUP v1.0.0-rc.4
 
 Source-only experimental prerelease. Adds opt-in COBOL (WASI Preview 1) through GnuCOBOL 3.2 and language selection at setup. Python (WASI Preview 2) and the six existing languages are retained.

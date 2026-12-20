@@ -1,13 +1,15 @@
-# WASMUP v1.0.0-rc.4
+# WASMUP v1.0.0-rc.5 (unreleased draft)
 
 WASMUP compiles C, C++, Rust, TinyGo, Zig, AssemblyScript and experimental COBOL to WebAssembly
 for WASI Preview 1 and runs the result with Wasmtime. Experimental Python uses WASI Preview 2. The
 [release candidate notes](RELEASE-NOTES.md) describe the changes from v0.9
 Experimental, the tested platform matrix and the remaining verification.
 
-## Current distribution
+## Current status
 
-The experimental Java preview introduced in rc.2 has been withdrawn. The current source builds on the six-language rc.1 baseline, retains experimental Python support from rc.3, and adds opt-in experimental COBOL for native Windows x64. Historical commits and tags are retained; rc.2 is not recommended for use. The [polyglot example](examples/project-polyglot/) is included in this repository.
+rc.4 remains the published version while the rc.5 integration matrix is under review.
+
+The experimental Java preview introduced in rc.2 has been withdrawn. The current source builds on the six-language rc.1 baseline, retains experimental Python support from rc.3, and adds opt-in experimental COBOL. The rc.5 candidate extends the native COBOL setup to Linux and macOS. Historical commits and tags are retained; rc.2 is not recommended for use. The [polyglot example](examples/project-polyglot/) is included in this repository.
 
 ## Quick start
 
@@ -76,14 +78,14 @@ C/C++ share one installation step. COBOL is never selected automatically. Assemb
 
 ### Experimental COBOL (WASI Preview 1)
 
-Native Windows x64 only in this preview. First-time installation locally builds upstream GnuCOBOL and its WASI runtime libraries; the measured source-build stages took approximately 11–14 minutes, excluding downloads and prerequisite setup.
+The rc.5 candidate targets native Windows x64, Linux x64/ARM64 and macOS x64/ARM64. Windows ARM64 COBOL is excluded; other language support is unchanged. First-time installation builds upstream GnuCOBOL and its WASI runtime libraries locally; elapsed time varies considerably by host. See the [platform evidence and installation times](COBOL-SETUP.md#platforms-and-verification) and prepare the OS-specific prerequisites first.
 
 ```sh
 node setup.mjs --install-language cobol
 node setup.mjs --with cobol "<selection-common.json>" run research/cobol/hello.cob
 ```
 
-Use the exact saved receipt printed by setup. Other native hosts are not supported yet. See [COBOL setup, scope and redistribution constraints](COBOL-SETUP.md).
+Use the exact saved receipt printed by setup. Compatibility is experimental, not full COBOL support. See [COBOL setup, scope and redistribution constraints](COBOL-SETUP.md).
 ### Unified full and core setup
 
 ```sh
@@ -137,9 +139,7 @@ skips when those inputs are absent.
 
 ## Tested scope
 
-The candidate's
-[platform and verification notes](RELEASE-NOTES.md#platforms-and-verification)
-cover the native Windows x64 results and the open platform checks.
+See [release notes](RELEASE-NOTES.md) and the [COBOL platform evidence](COBOL-SETUP.md#platforms-and-verification). Qualification differs by language, platform and release; a successful COBOL or Python matrix is not an all-language matrix.
 
 ## Licensing
 

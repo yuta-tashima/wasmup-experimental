@@ -6,7 +6,7 @@ export async function chooseLanguages(input=process.stdin,output=process.stdout,
  const rl=interfaceFactory({input,output});
  try{
   output.write('Select languages (space-separated numbers; Enter cancels):\n');
-  options.forEach((n,i)=>output.write((i+1)+'. '+n+(n==='cobol'?' (experimental; source build about 11-14 minutes plus downloads)':'')+'\n'));
+  options.forEach((n,i)=>output.write((i+1)+'. '+n+(n==='cobol'?' (experimental; local source build, time depends on host)':'')+'\n'));
   const answer=(await rl.question('Languages: ')).trim();
   if(!answer)return null;
   const tokens=answer.split(/\s+/);
