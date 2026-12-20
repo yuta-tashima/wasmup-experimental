@@ -74,19 +74,20 @@ No upstream archive, installed tool, generated modified runtime source, runtime 
 Go 1.27.4 is an upstream SDK obtained from the official Go download service or a verified retained archive. See the [Go license](https://go.dev/LICENSE) (BSD-style); preserve its included copyright and third-party notices. Standard Go is used as an external compiler, not redistributed in this source-only WASMUP repository. This reference does not establish that every generated Wasm or bundled dependency is cleared for redistribution.
 
 
-## Experimental Fortran qualification candidate (2026-12-20)
+## Experimental Fortran (2026-12-20)
 
-LFortran 0.71.0 (BSD-3-Clause) and Binaryen 133 (Apache-2.0) are external
-upstream tools. See [LFortran](https://github.com/lfortran/lfortran),
-[Binaryen](https://github.com/WebAssembly/binaryen) and the
-[Micromamba releases](https://github.com/mamba-org/micromamba-releases).
+External upstream tools: [LFortran 0.71.0 LICENSE](https://github.com/lfortran/lfortran/blob/v0.71.0/LICENSE)
+(main BSD-3-Clause grant alongside component-specific notices including an
+Apache-2.0 WITH LLVM-exception file), [Binaryen 133 LICENSE](https://github.com/WebAssembly/binaryen/blob/version_133/LICENSE)
+(Apache-2.0 plus third-party references), and [Mamba 2.10.0 LICENSE](https://github.com/mamba-org/mamba/blob/2.10.0/LICENSE)
+(BSD-3-Clause). Preserve the installed third-party notices.
 The Windows x64 installer uses the exact pinned micromamba bootstrap
 and conda-forge package lock in scripts/official-pins-fortran-win-x64.json.
 The 15 packages have their own notices and terms, including bundled
 Microsoft runtime components. Preserve their installed notices.
 The source-only installer does not redistribute downloaded binaries.
-Individual exact-version third-party terms and generated/linked runtime
-code have not yet been cleared for redistribution; review before release.
+Downloaded packages, transitive bundled components and generated/linked runtime
+code are not cleared for binary redistribution by this source-only review.
 
 
 The 2026-12-20 POSIX solver records package-declared license metadata in
@@ -97,4 +98,4 @@ and Visual C++ runtime license references (ucrt, vc14_runtime, vcomp14).
 Linux compiler packages declare BSD-3-Clause but package-level metadata
 does not inventory statically bundled dependencies. This is a preliminary
 inventory, not a finding that all generated or bundled artifacts may be
-redistributed. The candidate contains only WASMUP source and metadata.
+redistributed. The release contains only WASMUP source and metadata.

@@ -96,12 +96,14 @@ paths with trusted retained runs for this native host.
 node setup.mjs --with rust "/path/to/rust-run/result.json" run hello.rs
 node setup.mjs --with tinygo "/path/to/tinygo-run" run hello_go.go
 node setup.mjs --with go "/path/to/go-standard-run/result.json" run hello_go.go
+node setup.mjs --with fortran "/path/to/fortran-run/result.json" run research/fortran/hello.f90
 node setup.mjs --with zig "/path/to/zig-run" run hello.zig
 node setup.mjs --with assemblyscript "/path/to/as-run" run hello_as.ts
 ```
 
-The same prefix works with `doctor`, `build`, `build-project` and
-`run-project`. Use the corresponding project manifest:
+Fortran supports only `doctor`, `build` and `run` for single source files.
+For project-capable backends, the same prefix works with `build-project`
+and `run-project`. Use the corresponding project manifest:
 
 | Language | Project manifest |
 | --- | --- |
@@ -131,6 +133,7 @@ language you need.
 node setup.mjs --install-language rust
 node setup.mjs --install-language tinygo
 node setup.mjs --install-language go
+node setup.mjs --install-language fortran
 node setup.mjs --install-language zig
 node setup.mjs --install-language assemblyscript --npm-cli "/absolute/path/to/npm-cli.js"
 ```
@@ -171,3 +174,12 @@ COBOL is experimental. rc.5 supports native Windows x64, Linux x64/ARM64 and mac
 ### Optional standard Go
 
 The explicit `go` language selection installs standard Go independently of TinyGo. `.go` retains the TinyGo default. See [Standard Go setup](GO-SETUP.md) for the six-host CLI qualification, the Windows ARM64 installer limitation and offline source restrictions.
+
+
+### Optional experimental Fortran
+
+Select `fortran` explicitly. Requires native Python 3.12 and Node.js,
+HTTPS access to pinned upstream micromamba, conda-forge and Binaryen assets,
+and a separately selected common WASI SDK/Wasmtime runtime for execution.
+Windows x64 and Linux/macOS x64/ARM64 were qualified for the narrow
+single-file adapter; Windows ARM64 is excluded. See [Fortran setup](FORTRAN-SETUP.md).

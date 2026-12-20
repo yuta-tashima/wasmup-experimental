@@ -1,15 +1,16 @@
-# WASMUP v1.0.0-rc.6
+# WASMUP v1.0.0-rc.7
 
-WASMUP compiles C, C++, Rust, TinyGo, Zig, AssemblyScript and experimental COBOL to WebAssembly
-for WASI Preview 1 and runs the result with Wasmtime. Experimental Python uses WASI Preview 2. The
+WASMUP compiles C, C++, Rust, Go (TinyGo or standard Go), Zig, AssemblyScript,
+experimental COBOL and experimental Fortran to WebAssembly for WASI Preview 1
+and runs the result with Wasmtime. Experimental Python uses WASI Preview 2. The
 [release candidate notes](RELEASE-NOTES.md) describe the changes from v0.9
 Experimental, the tested platform matrix and the remaining verification.
 
 ## Current status
 
-Source-only prerelease supporting eight languages, including experimental Python and COBOL. Language availability varies by native host.
+Source-only prerelease supporting nine distinct languages and ten language/toolchain selections (counting TinyGo and standard Go separately). Python, COBOL and Fortran are experimental. Availability varies by native host; this is not an all-language qualification on every platform.
 
-The experimental Java preview introduced in rc.2 has been withdrawn. The current source builds on the six-language rc.1 baseline, retains experimental Python support from rc.3, and adds opt-in experimental COBOL. rc.5 extends the native COBOL setup to Linux and macOS. rc.6 adds the opt-in upstream standard Go backend alongside TinyGo; Go remains one language with two compiler choices. Historical commits and tags are retained; rc.2 is not recommended for use. The [polyglot example](examples/project-polyglot/) is included in this repository.
+The experimental Java preview introduced in rc.2 has been withdrawn. The current source builds on the six-language rc.1 baseline, retains experimental Python support from rc.3, and adds opt-in experimental COBOL. rc.5 extends the native COBOL setup to Linux and macOS. rc.6 adds the opt-in upstream standard Go backend alongside TinyGo; Go remains one language with two compiler choices. rc.7 adds opt-in experimental Fortran on five native hosts. Historical commits and tags are retained; rc.2 is not recommended for use. The [polyglot example](examples/project-polyglot/) is included in this repository.
 
 ## Quick start
 
@@ -61,7 +62,7 @@ node setup.mjs --with rust "/path/to/rust-run/result.json" run hello.rs
 ```
 
 Use the [optional-language guide](EASY-SETUP.md#optional-languages) for
-Rust, TinyGo, Zig and AssemblyScript, including direct installer links and
+Rust, TinyGo, standard Go, Zig, AssemblyScript and experimental Fortran, including direct installer links and
 the explicit `--install-language` commands.
 
 ### Select languages before installation
@@ -74,11 +75,11 @@ node setup.mjs --plan-languages c cpp rust
 node setup.mjs --install-languages c cpp rust
 ```
 
-C/C++ share one installation step. COBOL is never selected automatically. AssemblyScript requires an absolute npm-cli.js path via --npm-cli. Existing setup commands remain available.
+C/C++ share one installation step. COBOL and Fortran are never selected automatically. AssemblyScript requires an absolute npm-cli.js path via --npm-cli. Existing setup commands remain available.
 
 ### Standard Go (opt-in WASI Preview 1)
 
-Standard Go 1.27.4 is an additional compiler backend, not a ninth language.
+Standard Go 1.27.4 is an additional compiler backend, not an additional distinct language.
 TinyGo remains the default for .go and go.mod. Install standard Go alone or
 select it in the optional-language menu:
 
@@ -95,6 +96,29 @@ and explicit CLI only. Windows x64 ordinary-user setup separately passed
 locally. Native Windows ARM64 ordinary-user installation is not yet qualified.
 The backend supports standard-library/local-module builds without external
 module downloads or cgo. See [Standard Go setup and limits](GO-SETUP.md).
+
+### Experimental Fortran (WASI Preview 1)
+
+LFortran 0.71.0 emits WebAssembly text (WAT), assembled by Binaryen 133
+and executed by the selected Wasmtime. The pinned installer is independent
+of TinyGo and installs into the checkout-local sandbox.
+
+**Supported for this experimental scope:** Windows x64, Linux x64/ARM64
+(Ubuntu 24.04 tested), macOS x64/ARM64 (macOS 15 tested).
+**Windows ARM64: not supported** because the pinned upstream native
+LFortran package is unavailable. WSL or emulation is not native qualification.
+
+```sh
+node setup.mjs --install-language fortran
+node setup.mjs --with fortran "<retained-fortran-run>/result.json" run research/fortran/hello.f90
+```
+
+Only simple single-file lowercase .f/.f90 sources are qualified, including
+Hello, numerical arrays, floating-point operations, simple fixed form and
+STOP exit status. Legacy labeled DO, guest stdin/arguments, file access,
+multi-file projects and general Fortran compatibility are not supported.
+See [Fortran setup, measurements and limitations](FORTRAN-SETUP.md) and
+[the four-host POSIX qualification](https://github.com/yuta-tashima/wasmup-experimental/actions/runs/50615015389).
 
 ### Experimental COBOL (WASI Preview 1)
 

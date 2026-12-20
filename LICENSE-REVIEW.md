@@ -131,3 +131,30 @@ Windows inbox curl is invoked at install time, not redistributed.
 The external GnuCOBOL compiler is not bundled. Runtime libraries are built locally from verified upstream source; Berkeley DB is disabled. A generated copy of call.c is adapted locally for static module resolution and WASI callback signatures, retaining upstream copyright/LGPL notices and recording modifications. The MIT license applies to WASMUP-owned orchestration, not upstream runtime code.
 
 Static linking introduces separate distribution obligations. Review LGPL section 4 and other component terms before conveying outputs; corresponding source, relinkable application code, license texts/notices and installation information may be required. Local relinking has been demonstrated but a complete corresponding-source/relink distribution package and per-member SDK notices are not qualified. Do not redistribute linked Wasm or tool caches on the strength of this source-only review. See [COBOL setup](COBOL-SETUP.md).
+
+
+## v1.0.0-rc.7 Fortran source-only scope
+
+Reviewed the exact upstream LFortran v0.71.0, Binaryen version_133 and
+Mamba 2.10.0 LICENSE documents and the retained Windows package license
+inventory. LFortran's principal BSD-3-Clause grant coexists with
+component-specific notices; Binaryen's Apache-2.0 license references
+third-party components; Mamba's principal grant is BSD-3-Clause. The
+locked macOS packages report permissive licenses and MPL-2.0 for zeromq;
+Windows additionally references Microsoft SDK/VC runtime terms. Linux
+compiler package metadata is not a complete inventory of statically
+bundled dependencies.
+
+The WASMUP-owned installer uses pinned official release assets and
+conda-forge packages as external tools downloaded/installed by the
+user, not bundled or redistributed. The WAT adapter calls an unmodified
+upstream compiler and assembler; no upstream source is copied into the
+adapter or samples. The release excludes generated Wasm, WAT, upstream
+archives, and all installed compiler/runtime bytes. The WASMUP license
+remains MIT for its own code. This source-only review does not clear
+the redistribution of any installed third-party package or generated
+component/Wasm that incorporates runtime or other third-party code.
+Preserve notices and review exact terms before separately redistributing
+such artifacts. This review is not legal advice.
+
+See [third-party notices](THIRD-PARTY-NOTICES.md) for exact-version references.

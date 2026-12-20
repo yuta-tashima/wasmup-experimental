@@ -1,3 +1,33 @@
+# WASMUP v1.0.0-rc.7
+
+Adds opt-in experimental Fortran through the pinned upstream LFortran 0.71.0
+WAT output and Binaryen 133 assembler; Wasmtime runs the generated WASI
+Preview 1 commands. No custom compiler or runtime is distributed.
+
+- Nine distinct languages, ten independently selectable language/toolchain
+  entries (Go has two compiler choices). Existing backends remain unchanged;
+  this does not qualify every language on every host.
+- Windows x64 ordinary-user fresh HTTPS setup and runtime verified locally
+  (Fortran installer 46.7 s in one measurement); Windows ARM64 excluded due
+  to unavailable native pinned LFortran package.
+- [POSIX native qualification](https://github.com/yuta-tashima/wasmup-experimental/actions/runs/50615015389):
+  Linux x64/ARM64 (Ubuntu 24.04) and macOS x64/ARM64 (macOS 15) all passed,
+  43 Node and 4 Python tests per host. Native Windows x64 local combined
+  regression previously passed 50 Node tests and 4 installer tests.
+- Intel macOS first run compiled and ran positive cases but used a different
+  diagnostic for the unsupported labeled DO program. The corrected test
+  preserves rejection, exit status and no-built-output checks. All four
+  POSIX jobs passed on the corrected commit 109c6ec.
+- Experimental: only single lowercase .f90/.f free/simple fixed-form
+  source; standard output, exit handling and limited computations qualified.
+  No general Fortran compatibility, stdin, guest arguments, directory
+  mappings or multi-file builds. See [Fortran setup](FORTRAN-SETUP.md).
+- Source-only MIT WASMUP-owned orchestration and examples; upstream binaries,
+  archives and generated Wasm are not included or cleared for redistribution.
+  See [source-only license review](LICENSE-REVIEW.md).
+
+---
+
 # WASMUP v1.0.0-rc.6
 
 Adds an explicit upstream standard Go 1.27.4 compiler backend (WASI Preview 1).
