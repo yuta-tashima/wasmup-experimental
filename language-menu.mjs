@@ -2,7 +2,7 @@ import {createInterface} from 'node:readline/promises';
 import {isAbsolute} from 'node:path';
 export async function chooseLanguages(input=process.stdin,output=process.stdout,interfaceFactory=createInterface){
  if(!input.isTTY||!output.isTTY)throw Error('Interactive terminal required; use --install-languages instead');
- const options=['c','cpp','rust','tinygo','zig','assemblyscript','python','cobol'].filter(n=>!(n==='cobol'&&(process.platform!=='win32'||process.arch!=='x64'))&&!(n==='tinygo'&&process.platform==='win32'&&process.arch==='arm64'));
+ const options=['c','cpp','rust','tinygo','zig','assemblyscript','python','cobol'].filter(n=>!(n==='cobol'&&(!(['linux','darwin'].includes(process.platform)&&['x64','arm64'].includes(process.arch)||process.platform==='win32'&&process.arch==='x64')))&&!(n==='tinygo'&&process.platform==='win32'&&process.arch==='arm64'));
  const rl=interfaceFactory({input,output});
  try{
   output.write('Select languages (space-separated numbers; Enter cancels):\n');

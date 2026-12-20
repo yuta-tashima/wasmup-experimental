@@ -5,6 +5,6 @@ test('C and C++ share a single step; no COBOL unless selected',()=>assert.deepEq
 test('COBOL alone does not install other languages',()=>assert.deepEqual(languagePlan(['--install-languages','cobol'],'win32','x64'),[['--install-language','cobol']]));
 test('invalid and unsupported selections fail before installation',()=>{
  for(const names of [[],['c','c'],['invalid'],['assemblyscript']])assert.throws(()=>languagePlan(['--install-languages',...names],'win32','x64'));
- assert.throws(()=>languagePlan(['--install-languages','cobol'],'linux','x64'));
+ assert.throws(()=>languagePlan(['--install-languages','cobol'],'win32','arm64'));
  assert.throws(()=>languagePlan(['--install-languages','tinygo'],'win32','arm64'));
 });
