@@ -2,8 +2,9 @@
 # Windows native UCRT64 host build + Windows WASI SDK. No WSL.
 set -euo pipefail
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
+source "$repo/research/cobol/host-env.sh"
 work="${WASMUP_COBOL_WORK:-$repo/.sandbox/cobol-feasibility-20261217}"
-sdk="$(cygpath -u "${WASMUP_COBOL_SDK:-$repo/.toolchains/wasi-sdk/wasi-sdk-34.0-x86_64-windows}")"
+sdk="$(cobol_path "${WASMUP_COBOL_SDK:-$repo/.toolchains/wasi-sdk/wasi-sdk-34.0-x86_64-windows}")"
 mode="${1:-}"
 cd "$work"
 case "$mode" in
@@ -28,11 +29,11 @@ case "$mode" in
     mkdir -p gmp-build-v2 gmp-prefix
     cd gmp-build-v2
     # WASI target; generic C arithmetic, no assembly or shared objects.
-    CC="$sdk/bin/clang.exe" AR="$sdk/bin/llvm-ar.exe" RANLIB="$sdk/bin/llvm-ranlib.exe" CC_FOR_BUILD=gcc CFLAGS='--target=wasm32-wasip1 -O2 -D_WASI_EMULATED_SIGNAL' LIBS='-lwasi-emulated-signal' ../gmp-6.3.0/configure --host=wasm32-unknown-wasi --prefix="$work/gmp-prefix" --disable-assembly --disable-shared --enable-static > configure.log 2>&1
+    CC="$sdk/bin/clang${COBOL_EXE}" AR="$sdk/bin/llvm-ar${COBOL_EXE}" RANLIB="$sdk/bin/llvm-ranlib${COBOL_EXE}" CC_FOR_BUILD="$COBOL_HOST_CC" CFLAGS='--target=wasm32-wasip1 -O2 -D_WASI_EMULATED_SIGNAL' LIBS='-lwasi-emulated-signal' ../gmp-6.3.0/configure $COBOL_BUILD_FLAGS --host=wasm32-unknown-wasi --prefix="$work/gmp-prefix" --disable-assembly --disable-shared --enable-static > configure.log 2>&1
     make -j2 > make.log 2>&1
     make install > install.log 2>&1
-    "$sdk/bin/clang.exe" --target=wasm32-wasip1 -I"$work/gmp-prefix/include" "$repo/research/cobol/gmp-probe.c" "$work/gmp-prefix/lib/libgmp.a" -lwasi-emulated-signal -o arithmetic.wasm
-    result="$("$(cygpath -u "${WASMUP_COBOL_RUNTIME:-$repo/.toolchains/wasmtime/wasmtime-v50.0.1-x86_64-windows/wasmtime.exe}")" run arithmetic.wasm | tr -d '\r')"
+    "$sdk/bin/clang${COBOL_EXE}" --target=wasm32-wasip1 -I"$work/gmp-prefix/include" "$repo/research/cobol/gmp-probe.c" "$work/gmp-prefix/lib/libgmp.a" -lwasi-emulated-signal -o arithmetic.wasm
+    result="$("$(cobol_path "${WASMUP_COBOL_RUNTIME:-$repo/.toolchains/wasmtime/wasmtime-v50.0.1-x86_64-windows/wasmtime.exe}")" run arithmetic.wasm | tr -d '\r')"
     test "$result" = '370369'
     echo GMP_WASI_OK
     ;;

@@ -9,7 +9,8 @@ stage() {
   echo "$1"
 }
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
-cache="$(cygpath -u "${WASMUP_COBOL_CACHE:-$repo/.sandbox/cobol-feasibility-20261217}")"
+source "$repo/research/cobol/host-env.sh"
+cache="$(cobol_path "${WASMUP_COBOL_CACHE:-$repo/.sandbox/cobol-feasibility-20261217}")"
 work="$(mktemp -d "$repo/.sandbox/cobol-install.XXXXXXXX")"
 echo "INSTALL_ROOT $work"
 stage "[1/7] Verify source archives"
@@ -24,10 +25,12 @@ export WASMUP_COBOL_WORK="$work"
 stage "[3/7] Build native GnuCOBOL (may take several minutes; see host-build logs)"
 mkdir "$work/host-build" "$work/host-prefix"
 cd "$work/host-build"
-CFLAGS='-O2 -pipe -fsigned-char -std=gnu11 -Wno-error=incompatible-pointer-types' ../gnucobol-3.2/configure --prefix="$work/host-prefix" --without-db --without-curses --without-xml2 --without-json --disable-nls > configure.log 2>&1
+CC="$COBOL_HOST_CC" CFLAGS='-O2 -pipe -fsigned-char -std=gnu11 -Wno-error=incompatible-pointer-types' ../gnucobol-3.2/configure $COBOL_HOST_FLAGS --prefix="$work/host-prefix" --without-db --without-curses --without-xml2 --without-json --disable-nls > configure.log 2>&1
 make -j2 > make.log 2>&1
 make install > install.log 2>&1
 bash "$repo/research/cobol/native-fixtures.sh"
+# Native include/library flags must not leak into the WASI cross-build.
+unset CPPFLAGS LDFLAGS
 stage "[4/7] Build WASI GMP"
 bash "$repo/research/cobol/build-probe.sh" gmp
 stage "[5/7] Build WASI Libtool"
@@ -36,7 +39,7 @@ stage "[6/7] Build WASI COBOL runtime"
 bash "$repo/research/cobol/build-libcob-v6.sh"
 stage "[7/7] Verify Wasm and write receipt"
 bash "$repo/research/cobol/build-linked.sh" "$work/hello.wasm" "$repo/research/cobol/hello.cob"
-test "$("$(cygpath -u "${WASMUP_COBOL_RUNTIME:-$repo/.toolchains/wasmtime/wasmtime-v50.0.1-x86_64-windows/wasmtime.exe}")" run "$work/hello.wasm" | tr -d '\r')" = 'WASMUP COBOL OK'
-printf '%s\n' '{"schemaVersion":1,"host":"windows-x64","gnucobol":"3.2","gmp":"6.3.0","libtool":"2.6.2","sdk":"34.0","runtime":"v6","verified":true}' > "$work/receipt.json"
+test "$("$(cobol_path "${WASMUP_COBOL_RUNTIME:-$repo/.toolchains/wasmtime/wasmtime-v50.0.1-x86_64-windows/wasmtime.exe}")" run "$work/hello.wasm" | tr -d '\r')" = 'WASMUP COBOL OK'
+printf '{"schemaVersion":1,"host":"%s","gnucobol":"3.2","gmp":"6.3.0","libtool":"2.6.2","sdk":"34.0","runtime":"v6","verified":true}\n' "${WASMUP_COBOL_PROBE_HOST:-windows-x64}" > "$work/receipt.json"
 printf "INSTALL_SECONDS %s\n" "$SECONDS"
 echo COBOL_INSTALL_PASS

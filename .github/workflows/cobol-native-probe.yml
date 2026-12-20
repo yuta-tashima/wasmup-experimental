@@ -1,0 +1,48 @@
+name: COBOL native portability probe (not release qualification)
+on:
+  push:
+    branches: ['ci/cobol-native-20261220']
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, host: linux-x64}
+          - {runner: ubuntu-24.04-arm, host: linux-arm64}
+          - {runner: macos-15-intel, host: darwin-x64}
+          - {runner: macos-15, host: darwin-arm64}
+          - {runner: windows-11-arm, host: win32-arm64}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    env:
+      EXPECTED_HOST: ${{ matrix.host }}
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8
+        with:
+          persist-credentials: false
+      - name: Verify native host
+        run: node -e "if(process.platform+'-'+process.arch!==process.env.EXPECTED_HOST)process.exit(1);console.log(process.platform,process.arch)"
+      - name: Prepare native Linux build prerequisites
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential libgmp-dev libltdl-dev bison flex m4 xz-utils
+      - name: Prepare native macOS build prerequisites
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          brew install gmp libtool coreutils gnu-sed
+          echo "$(brew --prefix coreutils)/libexec/gnubin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix gnu-sed)/libexec/gnubin" >> "$GITHUB_PATH"
+          echo "CPPFLAGS=-I$(brew --prefix gmp)/include -I$(brew --prefix libtool)/include" >> "$GITHUB_ENV"
+          echo "LDFLAGS=-L$(brew --prefix gmp)/lib -L$(brew --prefix libtool)/lib" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        if: runner.os != 'Windows'
+        with:
+          python-version: '3.12'
+      - name: Build and run COBOL portability probe
+        run: node scripts/ci-cobol-native-probe.mjs

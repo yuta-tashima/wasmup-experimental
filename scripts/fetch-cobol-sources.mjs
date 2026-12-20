@@ -11,7 +11,7 @@ const dest=mkdtempSync(join(resolve('.sandbox'),'cobol-source-cache.'));
 for(const [name,version,sha] of assets){
  const file=name+'-'+version+'.tar.xz', path=join(dest,file);
  const url='https://ftp.gnu.org/gnu/'+name+'/'+file;
- const r=spawnSync('curl.exe',['--fail','--location','--silent','--show-error','--max-time','120','--output',path,url],{stdio:'inherit',shell:false});
+ const r=spawnSync(process.platform==='win32'?'curl.exe':'curl',['--fail','--location','--silent','--show-error','--max-time','120','--output',path,url],{stdio:'inherit',shell:false});
  if(r.error||r.status!==0) throw Error('Download failed: '+file);
  if(createHash('sha256').update(readFileSync(path)).digest('hex')!==sha) throw Error('SHA256 mismatch: '+file);
  console.log(file+' VERIFIED');
