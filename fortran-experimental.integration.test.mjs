@@ -43,7 +43,12 @@ test('Fortran propagates STOP and rejects unsupported inputs and guest permissio
   output(invoke(['run',source('exit_test.f90')]),'STOP',7);
   const legacy=invoke(['run',source('legacy-labeled-do.f')]);
   assert.equal(legacy.status,1,legacy.stderr);
-  assert.match(legacy.stderr,/visit_GoToTarget/);
+  assert.match(legacy.stderr,/Fortran build failed: LFortran WAT generation failed \(exit 1\)/);
+  // Intel macOS's pinned upstream package emits a less specific diagnostic.
+  // Still require the compiler-stage error, exit 1 and no generated Wasm.
+  const diagnostic=process.platform==='darwin'&&process.arch==='x64'
+    ? /visit_GoToTarget|Internal Compiler Error: Unhandled exception/ : /visit_GoToTarget/;
+  assert.match(legacy.stderr,diagnostic);
   assert.ok(!legacy.stdout.includes('Built:'));
   assert.equal(invoke(['run',source('hello.f90'),'--','guest']).status,2);
   assert.equal(invoke(['run',source('hello.f90'),'--dir',root+'::/input']).status,2);
