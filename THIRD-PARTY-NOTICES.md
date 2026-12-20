@@ -99,3 +99,21 @@ Linux compiler packages declare BSD-3-Clause but package-level metadata
 does not inventory statically bundled dependencies. This is a preliminary
 inventory, not a finding that all generated or bundled artifacts may be
 redistributed. The release contains only WASMUP source and metadata.
+
+## Experimental Jco qualification candidate (not included in rc.7)
+
+- Jco 1.44.0: npm manifest Apache-2.0 WITH LLVM-exception.
+- ComponentizeJS 0.25.1 and compatibility package 0.19.3: upstream package
+  LICENSE files include Apache-2.0; npm license metadata absent.
+- componentize-qjs 0.6.2: npm manifest Apache-2.0.
+- Wizer 10.0.0: npm manifest Apache-2.0.
+- Node.js and npm are supplied by the user (or hosted CI). WASI 0.2.0 WIT
+  definitions are acquired from the pinned official componentize-py 0.26.0
+  crate, retaining its source LICENSE on the user's host. No Python compiler
+  is installed by Jco setup.
+
+The npm lock records upstream tarball URLs, integrity and declared license
+metadata. The candidate distributes WASMUP source and pin metadata only;
+third-party packages, WIT copies, embedded runtime binaries and generated
+components are not distributed. The full transitive and emitted component
+license review is pending before release. No redistribution clearance claimed.

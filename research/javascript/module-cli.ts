@@ -1,0 +1,1 @@
+import { getStdout } from 'wasi:cli/stdout@0.2.0'; import { answer } from './helper.ts'; export const run={run():void { getStdout().blockingWriteAndFlush(new Uint8Array(Array.from(String(answer()),n=>n.charCodeAt(0))));}};

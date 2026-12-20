@@ -23,3 +23,14 @@ test('Fortran is independently selectable on five native installer candidates',(
   else assert.deepEqual(languagePlan(['--install-languages','fortran'],host,arch),[['--install-language','fortran']]);
  }
 });
+
+test('Jco language choices use one shared opt-in install on six candidates',()=>{
+ const npm=['--npm-cli','/native/npm-cli.js'];
+ for(const host of ['win32','linux','darwin'])for(const arch of ['x64','arm64']){
+  assert.deepEqual(languagePlan(['--plan-languages','javascript','typescript',...npm],host,arch),[['--install-language','javascript',...npm]]);
+  assert.deepEqual(languagePlan(['--plan-languages','typescript',...npm],host,arch),[['--install-language','typescript',...npm]]);
+  assert.deepEqual(languagePlan(['--plan-languages','assemblyscript','typescript',...npm],host,arch),[['--install-language','assemblyscript',...npm],['--install-language','typescript',...npm]]);
+ }
+ assert.throws(()=>languagePlan(['--plan-languages','javascript'],'win32','x64'),/requires? --npm-cli/);
+ assert.throws(()=>languagePlan(['--plan-languages','javascript',...npm],'linux','riscv64'),/No native Jco installer/);
+});

@@ -1,0 +1,43 @@
+{
+  "source": {
+    "url": "https://static.crates.io/crates/componentize-py/componentize-py-0.26.0.crate",
+    "sha256": "36e9e7e44cb5d682e5e39a5316aa44171f43971eefb472f34d19bbeea9f5a73f",
+    "prefix": "componentize-py-0.26.0/wit/",
+    "licenseEntry": "componentize-py-0.26.0/LICENSE",
+    "licenseSha256": "53b9cd9e8a1b8c1db8ef188751263b20ca20ac8e4bef558a7fb6167afaa53a08"
+  },
+  "files": {
+    "deps/cli-0.2.0/command.wit": "da467a3a1b7a1bf6d9ec10b5bc5cbb90ddbc912b34495e19c1d5fe6c5b130349",
+    "deps/cli-0.2.0/environment.wit": "8d4f13e628d2e8f029f6d668d8075db5e6c8867238c0436cc966dd9a535148e1",
+    "deps/cli-0.2.0/exit.wit": "337522eb41c89e660b1dabc1bae362acc462f9cbfdcb9546e790e371580175a2",
+    "deps/cli-0.2.0/imports.wit": "8cb6df9f4860399cac4640df6e9cb5eeea35ce70920a2f3fb631911311870bc0",
+    "deps/cli-0.2.0/run.wit": "50815a16aaebae4b99d2e2f9de69ddf30fc27249f41ad3cf477c4e796edf5792",
+    "deps/cli-0.2.0/stdio.wit": "6311ad8251ff4e0452c5be30ee70d9d6c41971c31e566dc1029d653182cd69fe",
+    "deps/cli-0.2.0/terminal.wit": "57b139fed58792c8dcac6cd74caf4baadda64f49b53181a999b5d6080694925c",
+    "deps/clocks-0.2.0/monotonic-clock.wit": "2e974279ccee050c5ea32117f83cff50d1b3146763db2a60c3e8afeb774dad47",
+    "deps/clocks-0.2.0/wall-clock.wit": "55b7978bad3fcf9b0886be4644834e8bf9e3553bba018d8fd9201482369cb6b8",
+    "deps/clocks-0.2.0/world.wit": "015589355de95f274258599abf01290405b316d806bf2d97df0609077d970edf",
+    "deps/filesystem-0.2.0/preopens.wit": "872e66229d4d44c0ac97751720f396729c9464f1b628fc6bda3ed2079a82e6f1",
+    "deps/filesystem-0.2.0/types.wit": "f26dadcbcc7b231893c5f0094b729eabeb0643dca182697433fa8ab6ab786d20",
+    "deps/filesystem-0.2.0/world.wit": "9e1ffb6f850441124c4fe07bcede8cb3c4b6186f1dc020cb9189020b8a853c2b",
+    "deps/http-0.2.0/handler.wit": "96882590ae9934ca52f031eccc91704d0caf80c6b3227b6e1177e947ce135b24",
+    "deps/http-0.2.0/proxy.wit": "57aa4c16de7ad4677046682959dd998abdf22bded708b57cee071a84c30fba3f",
+    "deps/http-0.2.0/types.wit": "54565a9b1d701d43db8cd919924bdf6a9ba01b31113985043866881807a2d839",
+    "deps/io-0.2.0/error.wit": "5c0cb7d20bca9d98233f13076132081e5aa12bc825a823066ff27d4cea834a0c",
+    "deps/io-0.2.0/poll.wit": "88e2b5c3f04e6f59a93136823403389f1df37f92df7fc32ebcc36af8b1b78bfe",
+    "deps/io-0.2.0/streams.wit": "41204f72fd3568897f9f217fc4840cd8ccf117bd53cc4f53ea6eacc7712bf76f",
+    "deps/io-0.2.0/world.wit": "358617cc366d0c4528571fc983acb9431a4516b7c8582d93930b54c80125bc1a",
+    "deps/random-0.2.0/insecure-seed.wit": "9ebba944fef13d4db4a124519349ebf03febaff40f78f818d2c77c926281eb12",
+    "deps/random-0.2.0/insecure.wit": "28880bdfebda2f39f36f5fe5a1d20f6f1e76f1793ff6e973e34ff8cb4cdc633d",
+    "deps/random-0.2.0/random.wit": "b36eb876e39d3a0d63d6ca0c6fc4e84278ddc22c48173906645ed3dae3ef0c79",
+    "deps/random-0.2.0/world.wit": "7db07eadfefe2d2f042b5b7a283d5c5b8ab2a25276c352cfcc6cc9fd1a7b5fc7",
+    "deps/sockets-0.2.0/instance-network.wit": "ad100127c74b967064cf5d8e1770f6f0d787ef55f07ba9f6b334bc4c98c82282",
+    "deps/sockets-0.2.0/ip-name-lookup.wit": "fdfd3f54f7b82457c3b08b7c941c0a50a1fc15cdf23d692ccc5680eeb29313cd",
+    "deps/sockets-0.2.0/network.wit": "db6583f0e2425abbb7621a26716371983e9753ec1c44c580a888a603e74a8840",
+    "deps/sockets-0.2.0/tcp-create-socket.wit": "6a9175598eb628ee8a14989efa0ef4e3244aae1d339f1c882467c5c8226e02ef",
+    "deps/sockets-0.2.0/tcp.wit": "aa7a316ce0cfb8b42c0f592b5096d218da8ad75e7878f06329954e22040c3ee5",
+    "deps/sockets-0.2.0/udp-create-socket.wit": "058da3ade225a22ae9f7329453a51cf55174f3253b7a4163d10bc46bc7c53b85",
+    "deps/sockets-0.2.0/udp.wit": "411998b320d08fce10400c840f0ca0ebef49c5a4fb13f94011bbce2bbd5972fc",
+    "deps/sockets-0.2.0/world.wit": "9281c12b9611117e98674eb3f00bd9c4eb2e49f1386f0d6173b9c88181180d12"
+  }
+}

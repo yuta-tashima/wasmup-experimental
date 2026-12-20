@@ -1,13 +1,13 @@
 import {createInterface} from 'node:readline/promises';
 import {isAbsolute} from 'node:path';
-import {fortranInstallerHost} from './language-selection.mjs';
+import {fortranInstallerHost,jcoInstallerHost} from './language-selection.mjs';
 export async function chooseLanguages(input=process.stdin,output=process.stdout,interfaceFactory=createInterface){
  if(!input.isTTY||!output.isTTY)throw Error('Interactive terminal required; use --install-languages instead');
- const options=['c','cpp','rust','tinygo','zig','assemblyscript','python','cobol','go','fortran'].filter(n=>!(n==='cobol'&&(!(['linux','darwin'].includes(process.platform)&&['x64','arm64'].includes(process.arch)||process.platform==='win32'&&process.arch==='x64')))&&!(n==='tinygo'&&process.platform==='win32'&&process.arch==='arm64')&&!(n==='fortran'&&!fortranInstallerHost()));
+ const options=['c','cpp','rust','tinygo','zig','assemblyscript','python','cobol','go','fortran','javascript','typescript'].filter(n=>!(n==='cobol'&&(!(['linux','darwin'].includes(process.platform)&&['x64','arm64'].includes(process.arch)||process.platform==='win32'&&process.arch==='x64')))&&!(n==='tinygo'&&process.platform==='win32'&&process.arch==='arm64')&&!(n==='fortran'&&!fortranInstallerHost())&&!(['javascript','typescript'].includes(n)&&!jcoInstallerHost()));
  const rl=interfaceFactory({input,output});
  try{
   output.write('Select languages (space-separated numbers; Enter cancels):\n');
-  options.forEach((n,i)=>output.write((i+1)+'. '+n+(n==='cobol'?' (experimental; local source build, time depends on host)':n==='go'?' (standard compiler; independent of TinyGo)':n==='fortran'?' (experimental; standalone single-file compiler)':'')+'\n'));
+  options.forEach((n,i)=>output.write((i+1)+'. '+n+(n==='cobol'?' (experimental; local source build, time depends on host)':n==='go'?' (standard compiler; independent of TinyGo)':n==='fortran'?' (experimental; standalone single-file compiler)':['javascript','typescript'].includes(n)?' (experimental; shared Jco installer; host qualification pending)':'')+'\n'));
   const answer=(await rl.question('Languages: ')).trim();
   if(!answer)return null;
   const tokens=answer.split(/\s+/);
@@ -15,7 +15,7 @@ export async function chooseLanguages(input=process.stdin,output=process.stdout,
   const names=tokens.map(n=>options[Number(n)-1]);
   if(new Set(names).size!==names.length)throw Error('Duplicate language');
   const extra=[];
-  if(names.includes('assemblyscript')){
+  if(names.some(n=>['assemblyscript','javascript','typescript'].includes(n))){
    const p=(await rl.question('Absolute npm-cli.js path: ')).trim();
    if(!isAbsolute(p))throw Error('Absolute npm-cli.js path required');
    extra.push('--npm-cli',p);

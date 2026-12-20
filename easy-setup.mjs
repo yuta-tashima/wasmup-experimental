@@ -8,7 +8,8 @@ import { parseProjectManifest } from './project-build.mjs';
 import { sandboxToolchain } from './sandbox-toolchain.mjs';
 import { standardGoSdkFromReceipt } from './go-standard.mjs';
 import { fortranToolsFromReceipt } from './fortran-experimental.mjs';
-import { fortranInstallerHost } from './language-selection.mjs';
+import { jcoToolsFromReceipt } from './install-javascript.mjs';
+import { fortranInstallerHost, jcoInstallerHost } from './language-selection.mjs';
 
 const windows = process.platform === 'win32';
 const prefix = 'easy-c-cpp-';
@@ -23,10 +24,12 @@ const languages = new Map([
   ['assemblyscript', ['--as-root', 'hello_as.ts', 'AS-SETUP.md']],
   ['go', ['--go-root', 'hello_go.go', 'GO-SETUP.md']],
   ['fortran', ['--fortran-compiler', 'research/fortran/hello.f90', 'FORTRAN-SETUP.md']],
+  ['javascript', ['--jco-cli', 'research/javascript/console-cli.js', 'JAVASCRIPT-SETUP.md']],
+  ['typescript', ['--jco-cli', 'research/javascript/console-cli.ts', 'JAVASCRIPT-SETUP.md']],
 ]);
 const languageNames = [...languages.keys()].join('|');
 const withUsage = '--with <' + languageNames + '> <run-or-result.json>';
-const installLanguageUsage = '--install-language <' + languageNames + '> (assemblyscript requires --npm-cli <absolute-npm-cli.js>)';
+const installLanguageUsage = '--install-language <' + languageNames + '> (assemblyscript requires --npm-cli <absolute-npm-cli.js>; javascript/typescript also require --npm-cli)';
 const examples = [['hello.c', 'Hello from WASMUP'], ['hello_cpp.cpp', 'Hello from C++ WASMUP']];
 const quote = value => "'" + value.replaceAll("'", windows ? "''" : "'\"'\"'") + "'";
 const stat = path => lstatSync(path, { throwIfNoEntry: false });
@@ -115,6 +118,17 @@ function receiptRoot(input) {
 
 function installOptional(root, language, npmCli, launcher, rustInstaller, install, spawn) {
   const [, example, guide] = languages.get(language);
+  if(['javascript','typescript'].includes(language)){
+    const sandbox=join(root,'.sandbox');
+    if(!stat(sandbox))mkdirSync(sandbox,{mode:0o700});
+    privateDirectory(sandbox);
+    const installer=join(root,'install-javascript.mjs');
+    const r=spawn(process.execPath,[installer,npmCli,sandbox],{cwd:root,stdio:'inherit',shell:false});
+    if(r.error||r.status!==0)throw Error('Jco installation failed: '+(r.error?.message||r.signal||r.status)+'. See '+guide);
+    const sample=windows&&process.arch==='arm64'?'research/javascript/hello-wasi.'+(language==='javascript'?'js':'ts'):example;
+    console.log(cliSetup(root)+' --with '+language+' '+quote('<retained-run>')+' run '+quote(join(root,sample)));
+    return 0;
+  }
   const [executable, base] = windows && language !== 'rust' ? ['py', ['-3.12', '-B']] : launcher;
   const installer = join(root, language === 'rust' ? rustInstaller : 'install-' + language + '.py');
   const args = [...base, installer, language === 'rust' ? install : '--install'];
@@ -199,7 +213,7 @@ export function easySetup(args, root, { installerName, rustInstaller, runPrefix,
   }
   const [action, input, npmFlag, npmCli] = command;
   const installLanguage = action === '--install-language' && args[0] === action;
-  if (installLanguage && (!languages.has(input) || (input === 'assemblyscript'
+  if (installLanguage && (!languages.has(input) || (['assemblyscript','javascript','typescript'].includes(input)
     ? args.length !== 4 || npmFlag !== '--npm-cli' || !isAbsolute(npmCli)
     : args.length !== 2))) {
     throw new Error('Usage: node setup.mjs ' + installLanguageUsage);
@@ -210,6 +224,10 @@ export function easySetup(args, root, { installerName, rustInstaller, runPrefix,
   if ((optional?.language === 'fortran' || (installLanguage && input === 'fortran')) && !fortranInstallerHost()) {
     throw new Error('No native Fortran installer for this host');
   }
+  const jcoOptional=['javascript','typescript'].includes(optional?.language);
+  if ((jcoOptional || (installLanguage&&['javascript','typescript'].includes(input)))&&!jcoInstallerHost())throw Error('No native Jco installer candidate for this host');
+  if(jcoOptional&&['build-project','run-project'].includes(action))throw Error('Jco experimental requires a source module and explicit WIT world');
+  if(jcoOptional&&['build','run'].includes(action)&&!String(input||'').toLowerCase().endsWith(optional.language==='javascript'?'.js':'.ts'))throw Error('Jco source extension does not match selected language');
   if (optional?.language === 'fortran' && ['build-project','run-project'].includes(action)) throw new Error('Fortran supports single-file commands only');
   const installRequested = action === '--install-c-cpp';
   const selectRequested = action === '--select-c-cpp';
@@ -217,7 +235,7 @@ export function easySetup(args, root, { installerName, rustInstaller, runPrefix,
   if ((args[0] === '--selection-file' && (!explicit || explicit.startsWith('--') || !(installRequested || actions.includes(action)))) ||
       ((installRequested || checkRequested || action === 'doctor') && command.length !== 1) ||
       ((selectRequested || (actions.includes(action) && action !== 'doctor')) &&
-        (!input?.trim() || (command.length !== 2 && !(optional?.language === 'go' && ['run','run-project'].includes(action) && command.length > 2)))) ||
+        (!input?.trim() || (command.length !== 2 && !((optional?.language === 'go' && ['run','run-project'].includes(action) || jcoOptional&&action==='run'&&command[2]==='--') && command.length > 2)))) ||
       (selectRequested && input.startsWith('--')) ||
       !(installRequested || selectRequested || checkRequested || installLanguage || actions.includes(action))) {
     throw new Error('Usage: node setup.mjs --check | --select-c-cpp <successful-run-or-result.json>\n' +
@@ -276,6 +294,10 @@ export function easySetup(args, root, { installerName, rustInstaller, runPrefix,
     if (optional) {
       const [option] = languages.get(optional.language);
       let tool = receiptRoot(optional.receipt);
+      if (jcoOptional) {
+        const tools=atStage('Validate Jco receipt',()=>{ordinaryAncestors(tool);return jcoToolsFromReceipt(tool);});
+        return runCli(['--toolchain-root', selected.root, option, tools.entry, '--js-wit',tools.wit,'--js-backend',tools.backend,...command]);
+      }
       if (optional.language === 'fortran') {
         const tools = atStage('Validate Fortran receipt', () => {
           ordinaryAncestors(tool);

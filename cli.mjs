@@ -21,6 +21,7 @@ import { buildPython } from './python-single-file.mjs';
 import { buildPythonProject } from './python-project.mjs';
 import { buildStandardGo, selectStandardGo } from './go-standard.mjs';
 import { buildFortran, fortranSource, selectFortran } from './fortran-experimental.mjs';
+import { buildJavaScript, javascriptSource, selectJco } from './javascript-experimental.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const sdk = join(root, '.toolchains', 'wasi-sdk', 'wasi-sdk-34.0-x86_64-windows');
@@ -155,10 +156,13 @@ export function main(args) {
     try { return setupUser(args.slice(1), join(root, 'cli.mjs')); }
     catch (error) { console.error('User setup failed: ' + error.message); return 2; }
   }
-  let selected, rustRoot, tinygoRoot, zigRoot, asRoot, goRoot, fortranCompiler, fortranAssembler;
+  let selected, rustRoot, tinygoRoot, zigRoot, asRoot, goRoot, fortranCompiler, fortranAssembler, jcoCli, jsWit, jsBackend;
   let guestArgs = []; const guestDirs = [];
   const positional = [];
   for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--' && jcoCli && positional.length === 2 && positional[0] === 'run' && javascriptSource(positional[1])) {
+      guestArgs = args.slice(i + 1); break;
+    }
     if (args[i] === '--' && goRoot && positional.length === 2 &&
         ((positional[0] === 'run' && extname(positional[1]).toLowerCase() === '.go') ||
          (positional[0] === 'run-project' && basename(positional[1]) === 'go.mod'))) {
@@ -181,6 +185,15 @@ export function main(args) {
         if (!statSync(host).isDirectory()) throw new Error('not a directory');
         guestDirs.push(host + '::' + parts[1]);
       } catch (error) { console.error('Invalid --dir: ' + error.message); return 2; }
+      continue;
+    }
+    if (['--jco-cli','--js-wit','--js-backend'].includes(args[i])) {
+      const option=args[i], previous=option==='--jco-cli'?jcoCli:option==='--js-wit'?jsWit:jsBackend;
+      if(previous||!args[i+1]||args[i+1].startsWith('--')) {
+        console.error(option+' requires one value'); return 2;
+      }
+      const value=args[++i];
+      if(option==='--jco-cli')jcoCli=value;else if(option==='--js-wit')jsWit=value;else jsBackend=value;
       continue;
     }
     if (args[i] === '--fortran-compiler' || args[i] === '--fortran-wasm-as') {
@@ -218,6 +231,12 @@ export function main(args) {
     }
     try { selected = option === '--selection-file' ? userSelection(args[++i]) : sandboxToolchain(args[++i]); }
     catch (error) { console.error('Invalid ' + option + ': ' + error.message); return 2; }
+  }
+  if (jcoCli || jsWit || jsBackend) {
+    if (goRoot || asRoot || zigRoot || tinygoRoot || rustRoot || fortranCompiler || fortranAssembler) {
+      console.error('Jco experimental selection cannot be combined with another language tool selection'); return 2;
+    }
+    return executeJavaScript(positional, selected, jcoCli, jsWit, jsBackend, guestArgs, guestDirs);
   }
   if (fortranCompiler || fortranAssembler) {
     if (goRoot || asRoot || zigRoot || tinygoRoot || rustRoot) {
@@ -257,6 +276,30 @@ export function main(args) {
   if (guestDirs.length && !((positional.length === 2 || (positional.length > 2 && positional[0] === 'run' && positional.slice(1).every(file => ['.cob','.cbl'].includes(extname(file).toLowerCase())))) && ((positional[0] === 'run' && ['.py','.cob','.cbl'].includes(extname(positional[1]).toLowerCase())) || (positional[0] === 'run-project' && basename(positional[1]) === 'pyproject.toml')))) { console.error('--dir requires run <file.py|file.cob|file.cbl> or run-project <pyproject.toml>'); return 2; }
   return execute(positional, selected, guestArgs, guestDirs);
 }
+// Jco is opt-in: .ts keeps its previous AssemblyScript interpretation without this selection.
+function executeJavaScript(args, selected, entry, wit, backend, guestArgs, guestDirs) {
+  const [action,input]=args;
+  const doctor=action==='doctor'&&args.length===1;
+  const valid=args.length===2&&['build','run'].includes(action)&&javascriptSource(input);
+  if(!selected||!entry||(!doctor&&(!valid||!wit||!isAbsolute(wit)))||guestDirs.length||
+      (action!=='run'&&guestArgs.length)) {
+    console.error('Jco experimental: select a common runtime, --jco-cli <absolute path>, --js-wit <absolute WIT file/directory>, optionally --js-backend quickjs|starlingmonkey, then doctor/build/run <file.js|file.ts>. No directory mappings yet.');
+    return 2;
+  }
+  let tool;
+  try { tool=selectJco(entry,backend); }
+  catch(error) {console.error('Invalid Jco selection: '+error.message);return 2;}
+  if(doctor) {
+    const ready=commandAvailable('wasmtime',selected);
+    console.log('Jco '+tool.version+' ('+tool.backend+'): version probe passed; componentization not tested by doctor');
+    console.log('wasmtime: '+(ready?'available':'missing'));return ready?0:3;
+  }
+  if(action==='run'&&!commandAvailable('wasmtime',selected)) {console.error('Wasmtime is not available');return 3;}
+  try {return finishSelectedBuild(buildJavaScript(input,selected,tool,wit),action==='run',selected,
+    {label:'Jco experimental',guestArgs});}
+  catch(error) {console.error('Jco build failed: '+error.message);return 1;}
+}
+
 // Fortran is intentionally opt-in and does not affect other language adapters.
 function executeFortran(args, selected, compiler, assembler, guestDirs, guestArgs) {
   const [action,input]=args;
@@ -395,7 +438,7 @@ function execute(args, selected, guestArgs, guestDirs = []) {
     return ['linux-x64', 'linux-arm64', 'macos-arm64', 'macos-x64','windows-arm64'].includes(selected?.platform) && missing ? 3 : 0;
   }
   if (!['build', 'run'].includes(action) || !input) {
-    console.error('Usage: wasmup [--toolchain-root <install-run-directory> | --selection-file <selection.json>] [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--zig-root <zig-run>] doctor | build <file.c|file.cpp|file.rs|file.go|file.zig|file.py> | run <source-file|file.wasm>\nStandard Go (opt-in): with --toolchain-root or --selection-file, add --go-root <absolute Go SDK directory> before doctor, build/run <file.go>, or build-project/run-project <go.mod>. Without --go-root, .go retains TinyGo behavior.\nFortran (experimental): use --toolchain-root or --selection-file plus --fortran-compiler <absolute lfortran> --fortran-wasm-as <absolute wasm-as> doctor/build/run <file.f|file.f90>. Single-file output only; no guest arguments or directory mappings.\nPython (optional, WASI Preview 2): set WASMUP_COMPONENTIZE_PY to the componentize-py 0.26.0 executable and WASMUP_PYTHON_WIT to its WIT directory (absolute paths). Use doctor, build-project <pyproject.toml>, run-project <pyproject.toml>, build <file.py>, or run <file.py> [--dir host-directory::/guest-directory] [-- <guest args>].\nWith a selected toolchain: --as-root <assemblyscript-run> doctor | build <file.ts> | run <file.ts> | build-project <wasmup-as.json> | run-project <wasmup-as.json>\nWith a selected toolchain: build-project <wasmup.json|Cargo.toml|go.mod|build.zig> | run-project <wasmup.json|Cargo.toml|go.mod|build.zig>\nWith selected C/C++, Rust and TinyGo toolchains: build-project <wasmup-polyglot.json> | run-project <wasmup-polyglot.json> [-- <guest args>]\nWith a selected toolchain and WASMUP_CMAKE/WASMUP_NINJA: build-cmake <CMakeLists.txt> <target> | run-cmake <CMakeLists.txt> <target>\nOpt-in setup: node cli.mjs setup-user <successful-run> [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--user-directory <fresh-absolute-directory>]');
+    console.error('Usage: wasmup [--toolchain-root <install-run-directory> | --selection-file <selection.json>] [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--zig-root <zig-run>] doctor | build <file.c|file.cpp|file.rs|file.go|file.zig|file.py> | run <source-file|file.wasm>\nStandard Go (opt-in): with --toolchain-root or --selection-file, add --go-root <absolute Go SDK directory> before doctor, build/run <file.go>, or build-project/run-project <go.mod>. Without --go-root, .go retains TinyGo behavior.\nJco JavaScript/TypeScript (experimental): with selected common tools, explicit --jco-cli <absolute Jco path> --js-wit <absolute WIT path> [--js-backend starlingmonkey|quickjs] doctor/build/run <file.js|file.ts> [-- <guest args>].\nFortran (experimental): use --toolchain-root or --selection-file plus --fortran-compiler <absolute lfortran> --fortran-wasm-as <absolute wasm-as> doctor/build/run <file.f|file.f90>. Single-file output only; no guest arguments or directory mappings.\nPython (optional, WASI Preview 2): set WASMUP_COMPONENTIZE_PY to the componentize-py 0.26.0 executable and WASMUP_PYTHON_WIT to its WIT directory (absolute paths). Use doctor, build-project <pyproject.toml>, run-project <pyproject.toml>, build <file.py>, or run <file.py> [--dir host-directory::/guest-directory] [-- <guest args>].\nWith a selected toolchain: --as-root <assemblyscript-run> doctor | build <file.ts> | run <file.ts> | build-project <wasmup-as.json> | run-project <wasmup-as.json>\nWith a selected toolchain: build-project <wasmup.json|Cargo.toml|go.mod|build.zig> | run-project <wasmup.json|Cargo.toml|go.mod|build.zig>\nWith selected C/C++, Rust and TinyGo toolchains: build-project <wasmup-polyglot.json> | run-project <wasmup-polyglot.json> [-- <guest args>]\nWith a selected toolchain and WASMUP_CMAKE/WASMUP_NINJA: build-cmake <CMakeLists.txt> <target> | run-cmake <CMakeLists.txt> <target>\nOpt-in setup: node cli.mjs setup-user <successful-run> [--rust-root <rust-run>] [--tinygo-root <tinygo-run>] [--user-directory <fresh-absolute-directory>]');
     return 2;
   }
   const file = resolve(input);
