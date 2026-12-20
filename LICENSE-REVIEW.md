@@ -125,3 +125,9 @@ component review requirement applies to any binary distribution.
 
 Easy Setup and Windows TinyGo HTTPS changes are source-only. The existing
 Windows inbox curl is invoked at install time, not redistributed.
+
+## v1.0.0-rc.4 COBOL source-only scope
+
+The external GnuCOBOL compiler is not bundled. Runtime libraries are built locally from verified upstream source; Berkeley DB is disabled. A generated copy of call.c is adapted locally for static module resolution and WASI callback signatures, retaining upstream copyright/LGPL notices and recording modifications. The MIT license applies to WASMUP-owned orchestration, not upstream runtime code.
+
+Static linking introduces separate distribution obligations. Review LGPL section 4 and other component terms before conveying outputs; corresponding source, relinkable application code, license texts/notices and installation information may be required. Local relinking has been demonstrated but a complete corresponding-source/relink distribution package and per-member SDK notices are not qualified. Do not redistribute linked Wasm or tool caches on the strength of this source-only review. See [COBOL setup](COBOL-SETUP.md).

@@ -159,3 +159,9 @@ modules are preserved.
 See the [candidate platform matrix](RELEASE-NOTES.md#platforms-and-verification)
 for the earlier Easy Setup evidence and the remaining native verification for
 this candidate, including standard-user use of the optional-language commands.
+
+## Select only the languages you need
+
+Run node setup.mjs --choose-languages in an interactive terminal. A confirmation is required before installation. Use node setup.mjs --plan-languages c cpp rust to preview the steps without installing, or node setup.mjs --install-languages c cpp rust to execute the plan. C and C++ share one step; no COBOL installation is triggered unless explicitly selected. AssemblyScript requires --npm-cli followed by an absolute npm-cli.js path.
+
+COBOL is experimental and available only on native Windows x64. Its source build takes approximately 11–14 minutes excluding downloads and prerequisite setup, reusing a verified common WASI SDK/Wasmtime installation when available. See [COBOL setup](COBOL-SETUP.md). Older full/core/optional commands are retained.

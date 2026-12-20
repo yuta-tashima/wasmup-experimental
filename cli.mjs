@@ -16,6 +16,7 @@ import { buildAssemblyScript, checkAssemblyScriptVersion, withAssemblyScript } f
 import { buildAssemblyScriptProject, checkAssemblyScriptProjectWorkspace, readAssemblyScriptProject } from './assemblyscript-project.mjs';
 import { buildPolyglotProject, polyglotManifestName, polyglotTools, readPolyglotProject, runPolyglotProject } from './polyglot-project.mjs';
 import { runSelectedWasi } from './runtime.mjs';
+import { buildCobol } from './cobol-experimental.mjs';
 import { buildPython } from './python-single-file.mjs';
 import { buildPythonProject } from './python-project.mjs';
 
@@ -156,9 +157,9 @@ export function main(args) {
   let guestArgs = []; const guestDirs = [];
   const positional = [];
   for (let i = 0; i < args.length; i++) {
-    if (args[i] === '--' && positional.length === 2 &&
+    if (args[i] === '--' && (positional.length === 2 || (positional.length > 2 && positional[0] === 'run' && positional.slice(1).every(file => ['.cob','.cbl'].includes(extname(file).toLowerCase())))) &&
         ((positional[0] === 'run-project' && [polyglotManifestName, 'pyproject.toml'].includes(basename(positional[1]))) ||
-         (positional[0] === 'run' && extname(positional[1]).toLowerCase() === '.py'))) {
+         (positional[0] === 'run' && ['.py','.cob','.cbl'].includes(extname(positional[1]).toLowerCase())))) {
       guestArgs = args.slice(i + 1);
       break;
     }
@@ -226,7 +227,7 @@ export function main(args) {
     }
     catch (error) { console.error('Invalid --zig-root: ' + error.message); return 2; }
   }
-  if (guestDirs.length && !(positional.length === 2 && ((positional[0] === 'run' && extname(positional[1]).toLowerCase() === '.py') || (positional[0] === 'run-project' && basename(positional[1]) === 'pyproject.toml')))) { console.error('--dir requires run <file.py> or run-project <pyproject.toml>'); return 2; }
+  if (guestDirs.length && !((positional.length === 2 || (positional.length > 2 && positional[0] === 'run' && positional.slice(1).every(file => ['.cob','.cbl'].includes(extname(file).toLowerCase())))) && ((positional[0] === 'run' && ['.py','.cob','.cbl'].includes(extname(positional[1]).toLowerCase())) || (positional[0] === 'run-project' && basename(positional[1]) === 'pyproject.toml')))) { console.error('--dir requires run <file.py|file.cob|file.cbl> or run-project <pyproject.toml>'); return 2; }
   return execute(positional, selected, guestArgs, guestDirs);
 }
 function execute(args, selected, guestArgs, guestDirs = []) {
@@ -312,6 +313,17 @@ function execute(args, selected, guestArgs, guestDirs = []) {
     return 2;
   }
   const file = resolve(input);
+  if (['.cob','.cbl'].includes(extname(file).toLowerCase())) {
+    if (!process.env.WASMUP_COBOL_BASH) { console.error('COBOL experimental backend is not configured.'); return 3; }
+    if (selected || !args.slice(1).every(file => ['.cob','.cbl'].includes(extname(file).toLowerCase()))) { console.error('COBOL experimental: local toolchain and COBOL sources only'); return 2; }
+    try {
+      const dist = join(root, 'dist');
+      mkdirSync(dist, { recursive: true });
+      const out = join(mkdtempSync(join(dist, 'cobol-')), 'program.wasm');
+      buildCobol(file, out, args.slice(2));
+      return action === 'run' ? runSelectedModule(out, selected, {label:'COBOL experimental',guestArgs,guestDirs}) : 0;
+    } catch(error) { console.error(error.message); return 1; }
+  }
   if (extname(file).toLowerCase() === '.py') {
     if (args.length !== 2) { console.error('Usage: wasmup ' + action + ' <file.py>'); return 2; }
     if (!existsSync(file)) { console.error('Input not found: ' + file); return 2; }
@@ -480,7 +492,7 @@ function finishSelectedBuild(moduleFile, run, selected, options) {
   return runSelectedModule(moduleFile, selected, options);
 }
 function runSelectedModule(moduleFile, selected, { env, label = 'Project', spawn = spawnSync, expectedOutput, guestArgs = [], guestDirs = [] } = {}) {
-  const runtime = runSelectedWasi(executable('wasmtime', selected), [...guestDirs.flatMap(dir => ["--dir", dir]), moduleFile, ...guestArgs], {
+  const runtime = runSelectedWasi(label==='COBOL experimental' && process.env.WASMUP_COBOL_RUNTIME ? process.env.WASMUP_COBOL_RUNTIME : executable('wasmtime', selected), [...guestDirs.flatMap(dir => ["--dir", dir]), moduleFile, ...guestArgs], {
     cwd: dirname(moduleFile), stdio: expectedOutput === undefined ? 'inherit' : ['ignore', 'pipe', 'inherit'],
     env,
   }, spawn);

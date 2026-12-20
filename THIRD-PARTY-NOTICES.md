@@ -58,3 +58,13 @@ AssemblyScript 0.28.21, Binaryen 131.0.0-nightly.20260721 and long 5.3.2
 from npm on explicit user request. See the upstream package license notices;
 preserve them in retained installations. No npm package or compiled WASM is
 redistributed in this source snapshot.
+
+## Experimental COBOL source-only addition (v1.0.0-rc.4)
+
+- GnuCOBOL 3.2: compiler GPL-3.0-or-later; libcob runtime LGPL-3.0-or-later. [Upstream](https://gnucobol.sourceforge.io/further-information.html).
+- GMP 6.3.0: LGPL-3.0-or-later or GPL-2.0-or-later. [Upstream](https://gmplib.org/).
+- GNU Libtool 2.6.2 / libltdl: library LGPL terms with a conditional exception; no reliance on the exception here. [Upstream](https://www.gnu.org/software/libtool/).
+- MSYS2 base and signed UCRT64 packages are fetched at install time. Package versions are rolling. [Upstream](https://www.msys2.org/).
+- WASI SDK 34.0 includes runtime components (wasi-libc and compiler-rt) with their own licenses and notices; preserve all upstream notices.
+
+No upstream archive, installed tool, generated modified runtime source, runtime library or Wasm binary is included in this repository. The locally generated call.c adaptation preserves upstream copyright and LGPL notices, with a WASMUP modification notice. See [COBOL setup](COBOL-SETUP.md) for constraints; this index does not clear binary redistribution.

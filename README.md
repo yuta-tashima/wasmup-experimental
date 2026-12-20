@@ -1,13 +1,13 @@
-# WASMUP v1.0.0-rc.3
+# WASMUP v1.0.0-rc.4
 
-WASMUP compiles C, C++, Rust, TinyGo, Zig and AssemblyScript to WebAssembly
-for WASI Preview 1 and runs the result with Wasmtime. The
+WASMUP compiles C, C++, Rust, TinyGo, Zig, AssemblyScript and experimental COBOL to WebAssembly
+for WASI Preview 1 and runs the result with Wasmtime. Experimental Python uses WASI Preview 2. The
 [release candidate notes](RELEASE-NOTES.md) describe the changes from v0.9
 Experimental, the tested platform matrix and the remaining verification.
 
 ## Current distribution
 
-The experimental Java preview introduced in rc.2 has been withdrawn. The current source builds on the six-language rc.1 baseline and adds experimental Python support. Historical commits and tags are retained; rc.2 is not recommended for use. The [polyglot example](examples/project-polyglot/) is included in this repository.
+The experimental Java preview introduced in rc.2 has been withdrawn. The current source builds on the six-language rc.1 baseline, retains experimental Python support from rc.3, and adds opt-in experimental COBOL for native Windows x64. Historical commits and tags are retained; rc.2 is not recommended for use. The [polyglot example](examples/project-polyglot/) is included in this repository.
 
 ## Quick start
 
@@ -62,6 +62,28 @@ Use the [optional-language guide](EASY-SETUP.md#optional-languages) for
 Rust, TinyGo, Zig and AssemblyScript, including direct installer links and
 the explicit `--install-language` commands.
 
+### Select languages before installation
+
+Use an interactive terminal to choose only the languages you need, or preview and execute an explicit selection:
+
+```sh
+node setup.mjs --choose-languages
+node setup.mjs --plan-languages c cpp rust
+node setup.mjs --install-languages c cpp rust
+```
+
+C/C++ share one installation step. COBOL is never selected automatically. AssemblyScript requires an absolute npm-cli.js path via --npm-cli. Existing setup commands remain available.
+
+### Experimental COBOL (WASI Preview 1)
+
+Native Windows x64 only in this preview. First-time installation locally builds upstream GnuCOBOL and its WASI runtime libraries; the measured source-build stages took approximately 11–14 minutes, excluding downloads and prerequisite setup.
+
+```sh
+node setup.mjs --install-language cobol
+node setup.mjs --with cobol "<selection-common.json>" run research/cobol/hello.cob
+```
+
+Use the exact saved receipt printed by setup. Other native hosts are not supported yet. See [COBOL setup, scope and redistribution constraints](COBOL-SETUP.md).
 ### Unified full and core setup
 
 ```sh

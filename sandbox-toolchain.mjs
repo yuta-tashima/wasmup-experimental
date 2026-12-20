@@ -1,5 +1,21 @@
 import { readFileSync, statSync, lstatSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, win32 } from 'node:path';
+
+// Version 2 paths use canonical forward-slash paths relative to result.json.
+export function receiptPath(root, value, version, { external = false } = {}) {
+  if (typeof value !== 'string' || !value || value.includes('\0')) return null;
+  if (version === undefined || version === 1) return isAbsolute(value) && resolve(value) === value ? value : null;
+  if (version !== 2 || isAbsolute(value) || win32.isAbsolute(value) || /^[A-Za-z]:/.test(value) || value.includes('\\')) return null;
+  const result = resolve(root, value);
+  const rel = relative(root, result);
+  if (isAbsolute(rel) || (!external && rel.split(/[\\/]/)[0] === '..')) return null;
+  return (rel.split(process.platform === 'win32' ? '\\' : '/').join('/') || '.') === value ? result : null;
+}
+
+export function recordedReceiptPath(root, value, version, expected, options) {
+  const path = receiptPath(root, value, version, options);
+  return path !== null && !relative(expected, path);
+}
 
 // result.json is a local installer receipt, not a signature over installed files.
 export function sandboxToolchain(directory, { requireCpp = false } = {}) {
@@ -21,7 +37,7 @@ export function sandboxToolchain(directory, { requireCpp = false } = {}) {
     throw new Error('macOS install requires a native macOS '+(macIntel?'x64':'arm64')+' host');
   }
   const pins = JSON.parse(readFileSync(new URL(posix || windowsArm ? './scripts/official-pins-'+report.platform+'.json' : './scripts/official-pins.json', import.meta.url), 'utf8'));
-  if (report.status !== 'PASS' || typeof report.run !== 'string' || resolve(report.run) !== root ||
+  if (report.status !== 'PASS' || !recordedReceiptPath(root, report.run, report.schemaVersion, root) ||
       JSON.stringify(report.output) !== JSON.stringify(['Hello from WASMUP']) ||
       (report.cppOutput !== undefined && JSON.stringify(report.cppOutput) !== JSON.stringify(['Hello from C++ WASMUP'])) ||
       ((requireCpp || mac || windowsArm) && JSON.stringify(report.cppOutput) !== JSON.stringify(['Hello from C++ WASMUP'])) ||
@@ -68,7 +84,7 @@ export function rustToolchain(directory) {
   const report = JSON.parse(readFileSync(receipt, 'utf8').replace(/^\uFEFF/, ''));
   if (report.status !== 'PASS' || report.rustup !== '1.29.2' || report.rust !== '1.99.1' ||
       report.host !== host.host || report.target !== 'wasm32-wasip1' ||
-      (host.platform && (typeof report.run !== 'string' || resolve(report.run) !== root)) ||
+      ((host.platform || report.schemaVersion !== undefined) && !recordedReceiptPath(root, report.run, report.schemaVersion, root)) ||
       report.bootstrapSha256 !== host.pin ||
       report.manifestSha256 !== 'fb152be80975c194aa5fc684b2aec3a6e14e2b855efe2faa4e5f8ae6e590f463' ||
       report.smoke !== 'compiled WASM; runtime not tested by installer') {
@@ -107,7 +123,7 @@ export function tinyGoToolchain(directory) {
     }
   }
   const report=JSON.parse(readFileSync(receipt,'utf8'));
-  if (report.status!=='PASS' || report.host!==host || typeof report.run!=='string' || resolve(report.run)!==root ||
+  if (report.status!=='PASS' || report.host!==host || !recordedReceiptPath(root, report.run, report.schemaVersion, root) ||
       !['tinygo','go','binaryen'].every(k=>report.versions?.[k]===pins[k]) ||
       report.smoke!=='compiled WASM; runtime not tested by installer' ||
       !Array.isArray(report.assets) || report.assets.length!==assets.length ||

@@ -1,3 +1,17 @@
+# WASMUP v1.0.0-rc.4
+
+Source-only experimental prerelease candidate. Adds opt-in COBOL (WASI Preview 1) through GnuCOBOL 3.2 and language selection at setup. Python (WASI Preview 2) and the six existing languages are retained.
+
+- Native Windows x64 COBOL only. Other five native hosts are not enabled. No claim of full COBOL compatibility.
+- First-time build stages measured 679, 699 and 814 seconds, excluding downloads and prerequisite setup. Uses pinned official source archives, pinned MSYS2 base and signed rolling UCRT64 packages; reuses verified common SDK/Wasmtime.
+- Tests cover decimal arithmetic, arguments/stdin, sequential files, explicit mappings, static linked source modules, guarded CALL signatures and CANCEL. Indexed I/O, screen, native processes, XML/JSON and dynamic Wasm-component loading are not supported.
+- Choose languages interactively or explicitly; COBOL is never installed automatically.
+- Source-only distribution; upstream tools and generated Wasm are not included. See [COBOL setup](COBOL-SETUP.md) and [license review](LICENSE-REVIEW.md).
+
+Local Windows x64 qualification of the public candidate: COBOL/selection tests 26 passed, zero failed or skipped, using the previously verified toolchain. Fresh installer qualification was performed on the private source precursor; other native hosts and fresh public-candidate installation remain unqualified.
+
+---
+
 # WASMUP v1.0.0-rc.3
 
 Source-only experimental prerelease. Adds Python via componentize-py 0.26.0 (WASI Preview 2) and Wasmtime 50.0.1. The existing six languages remain WASI Preview 1. Java remains withdrawn; historical tags are unchanged.

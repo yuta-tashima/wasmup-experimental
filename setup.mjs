@@ -7,6 +7,10 @@ import { dirname, join, resolve, relative, isAbsolute } from 'node:path';
 import { installPythonToolchain, detectNativeHost, installationPlan } from './scripts/install-python-toolchain.mjs';
 import { fileURLToPath } from 'node:url';
 import { setupUser } from './windows-user.mjs';
+import { receiptPath } from './sandbox-toolchain.mjs';
+import { chooseLanguages } from './language-menu.mjs';
+import { languagePlan } from './language-selection.mjs';
+import { cobolSetup } from './cobol-setup.mjs';
 import { easySetup, isEasySetup } from './easy-setup.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -57,8 +61,8 @@ function pythonSetup(args) {
     for(const key of ['compiler','wit']) {
       const value=receipt[key];
       if(typeof value!=='string'||!value) throw Error('Missing Python toolchain path');
-      if(receipt.schemaVersion===2 && isAbsolute(value)) throw Error('Expected relative Python receipt path');
-      const p=resolve(base,value);
+      const p=receiptPath(base,value,receipt.schemaVersion);
+      if(!p) throw Error('Invalid Python receipt path');
       receipt[key]=p;
       if(typeof p!=='string'||!isAbsolute(p)||!existsSync(p)) throw Error('Missing Python toolchain path');
       const rel=relative(base,realpathSync(p));
@@ -70,6 +74,13 @@ function pythonSetup(args) {
   }
 }
 function main(args) {
+  if (['--plan-languages','--install-languages'].includes(args[0])) {
+    const steps=languagePlan(args);
+    for(const step of steps) console.log('SELECTED: '+step.join(' '));
+    if(args[0]==='--install-languages') for(const step of steps) invoke(process.execPath,[join(root,'setup.mjs'),...step]);
+    return 0;
+  }
+  if (args[0]==='--select-cobol' || (['--with','--install-language'].includes(args[0]) && args[1]==='cobol')) return cobolSetup(args,root);
   if (args[1]==='python' && ['--install-language','--with'].includes(args[0])) return pythonSetup(args);
   const host=hosts[process.platform+'/'+process.arch];
   if (!host) throw new Error('Unsupported setup host');
@@ -121,5 +132,9 @@ function main(args) {
   console.log('SETUP PASS: '+destination);
   console.log('After activation: wasmup run '+(go?'hello_go.go':'hello.rs'));
 }
-try { process.exitCode = main(process.argv.slice(2)) ?? 0; }
+try {
+  let args=process.argv.slice(2);
+  if(args.length===1&&args[0]==='--choose-languages') args=await chooseLanguages();
+  process.exitCode=args===null?0:(main(args)??0);
+}
 catch(e) { console.error('Setup failed: '+e.message); process.exitCode=1; }
