@@ -14,12 +14,28 @@ function run(exe,args,env=process.env,capture=false){
  return r.stdout;
 }
 function one(prefix){const found=readdirSync(sandbox).filter(n=>n.startsWith(prefix));if(found.length!==1)throw Error('Expected one '+prefix);return join(sandbox,found[0]);}
-function arm64PE(path){const b=readFileSync(path);if(b.toString('ascii',0,2)!=='MZ'||b.readUInt32LE(b.readUInt32LE(60))!==0x4550||b.readUInt16LE(b.readUInt32LE(60)+4)!==0xaa64)throw Error('Not ARM64 PE: '+path); console.log('ARM64_PE_OK '+path);}
+function arm64PE(path,strict=true){
+ const b=readFileSync(path);
+ if(b.length<64||b.toString('ascii',0,2)!=='MZ')throw Error('Not a PE executable: '+path);
+ const off=b.readUInt32LE(60);
+ if(off+6>b.length||b.readUInt32LE(off)!==0x4550)throw Error('Invalid PE signature: '+path);
+ const machine=b.readUInt16LE(off+4);
+ console.log('PE_MACHINE 0x'+machine.toString(16).padStart(4,'0')+' '+path);
+ if(machine!==0xaa64 && strict)throw Error('Not ARM64 PE: '+path);
+ return machine===0xaa64;
+}
 if(win){run('powershell.exe',['-NoProfile','-File','install.ps1','-Install']);}
 else {run('python3',['-B',process.platform==='linux'?'install-linux.py':'install-macos.py','--install']);}
 const tools=sandboxToolchain(one(win?'c-hello-':process.platform==='linux'?'linux-c-hello-':'macos-c-hello-'),{requireCpp:true});
 const sdk=tools.sdkRoot,runtime=join(tools.runtimeRoot,win?'wasmtime.exe':'wasmtime');
-if(win){arm64PE(join(sdk,'bin','clang.exe'));arm64PE(runtime);}
+let upstreamNative=true;
+if(win){
+ for(const tool of ['clang.exe','clang++.exe','llvm-ar.exe','llvm-ranlib.exe','llvm-nm.exe']){
+  if(!arm64PE(join(sdk,'bin',tool),false))upstreamNative=false;
+ }
+ if(!arm64PE(runtime,false))upstreamNative=false;
+ if(!upstreamNative)console.warn('DIAGNOSTIC ONLY: non-ARM64 or hybrid PE upstream tool; no native qualification will be awarded');
+}
 run(process.execPath,['scripts/fetch-cobol-sources.mjs']);
 const cache=one('cobol-source-cache.');
 let bash='bash';
@@ -71,4 +87,5 @@ for(const [expected,...sources] of cases){
  if(actual!==expected)throw Error('Unexpected output: '+actual);
  console.log('COBOL_PROBE_CASE_PASS '+sources.join(' '));
 }
+if(!upstreamNative){console.log('COBOL_DIAGNOSTIC_BUILD_PASS_BUT_UPSTREAM_NATIVE_UNQUALIFIED '+host);throw Error('Upstream machine type not qualified');}
 console.log('COBOL_NATIVE_PORTABILITY_PASS '+host);

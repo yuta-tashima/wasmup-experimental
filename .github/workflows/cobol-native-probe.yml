@@ -1,7 +1,7 @@
 name: COBOL native portability probe (not release qualification)
 on:
   push:
-    branches: ['ci/cobol-native-20261220']
+    branches: ['ci/cobol-win-arm64-diagnostic-20261220']
 permissions:
   contents: read
 jobs:
@@ -10,10 +10,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {runner: ubuntu-24.04, host: linux-x64}
-          - {runner: ubuntu-24.04-arm, host: linux-arm64}
-          - {runner: macos-15-intel, host: darwin-x64}
-          - {runner: macos-15, host: darwin-arm64}
           - {runner: windows-11-arm, host: win32-arm64}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
