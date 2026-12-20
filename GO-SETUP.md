@@ -1,4 +1,4 @@
-# Standard Go experimental backend (development, 2026-12-20)
+# Standard Go experimental backend (v1.0.0-rc.6)
 
 This is a **second Go compiler backend**, not a new language distinct from
 TinyGo. Existing `.go` and `go.mod` behavior defaults to TinyGo. Standard Go
@@ -26,7 +26,7 @@ the relative SDK root (`tools/go/go`), version and hash.
 The installer compiles a WASI smoke module; it does not claim runtime success.
 Official pins: [official-pins-go.json](scripts/official-pins-go.json).
 
-## Easy Setup (development)
+## Easy Setup
 
 Standard Go is a separate optional choice from TinyGo; existing menu numbers
 are preserved. Example plans/install commands:
@@ -81,24 +81,24 @@ Architecture-specific packages and host operating-system APIs may not work.
 
 ## Qualification status
 
-| Host | Official Go archive/hash pinned | Installer/build/runtime |
+| Native host | Exact Go SDK / CLI runtime | Normal-user installer and Easy Setup |
 | --- | --- | --- |
-| Windows x64 | yes | locally passed |
-| Windows ARM64 | yes | not tested |
-| Linux x64 | yes | not tested |
-| Linux ARM64 | yes | not tested |
-| macOS x64 | yes | not tested |
-| macOS ARM64 | yes | not tested |
+| Windows x64 | PASS (CI and local) | PASS (local) |
+| Windows ARM64 | PASS (CI) | not yet qualified |
+| Linux x64 | PASS (CI) | PASS (CI) |
+| Linux ARM64 | PASS (CI) | PASS (CI) |
+| macOS x64 | PASS (CI) | PASS (CI) |
+| macOS ARM64 | PASS (CI) | PASS (CI) |
 
-Windows ARM64 is a candidate independent of TinyGo. Native qualification
-is still needed; WSL is not evidence for Windows native support.
-This development milestone is not a public release. Easy Setup's optional
-language menu and explicit Go receipt selection are implemented and locally
-checked. Five additional native-host qualification runs, full release gates,
-and the six-host CI qualification are pending; no paid/private CI or public
-release is implied. Hosted Windows CI validates pinned SDK extraction and
-explicit CLI/runtime behavior only, not ordinary-user installer execution.
-POSIX CI exercises the ordinary-user installer and Easy Setup.
+The [corrected six-host native CI matrix](https://github.com/yuta-tashima/wasmup-experimental/actions/runs/50595071966)
+passed on 2026-12-20 (code commit 06e9a3b). Hosted Windows CI validates
+exact pinned SDK extraction and the explicit CLI/runtime integration only;
+its actual normal-user Easy Setup receipt test is deliberately skipped.
+The four POSIX jobs execute the ordinary-user installer and Easy Setup.
+Windows x64 ordinary-user setup also passed locally. Native Windows ARM64
+CLI qualification is independent of TinyGo. This is not a claim that
+the ordinary-user installer has been tested on Windows ARM64, that WSL is
+native Windows, or that all language backends work on all hosts.
 
 Opt-in runtime test environment:
 `WASMUP_STANDARD_GO_ROOT` and `WASMUP_STANDARD_GO_COMMON_ROOT` must

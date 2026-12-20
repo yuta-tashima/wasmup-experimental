@@ -1,3 +1,36 @@
+# WASMUP v1.0.0-rc.6
+
+Adds an explicit upstream standard Go 1.27.4 compiler backend (WASI Preview 1).
+Go remains one of eight languages; TinyGo remains the default, with standard
+Go available via the optional English CLI selection, standalone installer,
+and explicit SDK root. This source-only prerelease retains the prior
+language availability and COBOL Windows ARM64 exclusion.
+
+- Verified official upstream Go archives and SHA-256 pins for six native hosts.
+- Offline single-source and local-module project builds with standard library,
+  goroutines, JSON, stdin/stdout/stderr, explicit guest arguments and directory
+  mappings, and preserved guest exit status.
+- No external module acquisition, cgo or WASI Preview 2 claim. Source-only
+  distribution; no compiler or generated Wasm binaries bundled.
+- [Native Go qualification](https://github.com/yuta-tashima/wasmup-experimental/actions/runs/50595071966):
+  six jobs passed on the Go code commit 06e9a3b. POSIX (four hosts) exercised
+  normal-user installer and Easy Setup, with 41 Node tests passed per host
+  (no skips); Python installer tests passed per host. Hosted Windows tested
+  verified upstream SDK extraction and explicit compiler/runtime; one
+  normal-user Easy Setup integration test intentionally skipped while its
+  elevation guard remains unchanged. Windows x64 normal-user installer,
+  Easy Setup and 41 Node + 3 Python checks also passed locally.
+- The first CI run's four failed jobs were test-path alias comparisons and
+  attempting the normal-user receipt test on elevated Windows; Go runtime
+  integration passed in those jobs. The corrected matrix passed.
+- Windows ARM64 normal-user installation remains unqualified; the native
+  CLI/runtime is verified independently of TinyGo. WSL is not counted as
+  Windows native support. No all-language release matrix is implied.
+
+See [Standard Go setup](GO-SETUP.md) and [upstream notices](THIRD-PARTY-NOTICES.md).
+
+---
+
 # WASMUP v1.0.0-rc.5
 
 Extends opt-in experimental COBOL from Windows x64 to native Linux x64/ARM64 and macOS Intel/Apple Silicon. Windows ARM64 COBOL remains excluded; other language availability is unchanged. Existing rc.4 language selection and experimental Python support are retained.

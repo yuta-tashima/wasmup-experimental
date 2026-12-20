@@ -95,6 +95,7 @@ paths with trusted retained runs for this native host.
 ```sh
 node setup.mjs --with rust "/path/to/rust-run/result.json" run hello.rs
 node setup.mjs --with tinygo "/path/to/tinygo-run" run hello_go.go
+node setup.mjs --with go "/path/to/go-standard-run/result.json" run hello_go.go
 node setup.mjs --with zig "/path/to/zig-run" run hello.zig
 node setup.mjs --with assemblyscript "/path/to/as-run" run hello_as.ts
 ```
@@ -129,6 +130,7 @@ language you need.
 ```sh
 node setup.mjs --install-language rust
 node setup.mjs --install-language tinygo
+node setup.mjs --install-language go
 node setup.mjs --install-language zig
 node setup.mjs --install-language assemblyscript --npm-cli "/absolute/path/to/npm-cli.js"
 ```
@@ -165,3 +167,7 @@ this candidate, including standard-user use of the optional-language commands.
 Run node setup.mjs --choose-languages in an interactive terminal. A confirmation is required before installation. Use node setup.mjs --plan-languages c cpp rust to preview the steps without installing, or node setup.mjs --install-languages c cpp rust to execute the plan. C and C++ share one step; no COBOL installation is triggered unless explicitly selected. AssemblyScript requires --npm-cli followed by an absolute npm-cli.js path.
 
 COBOL is experimental. rc.5 supports native Windows x64, Linux x64/ARM64 and macOS x64/ARM64 experimentally. It is not enabled on Windows ARM64. It locally builds upstream source, reusing a verified common WASI SDK/Wasmtime installation when available. Time depends on the host and excludes prerequisite preparation. On Linux/macOS, install the native COBOL build prerequisites before selecting it. See [COBOL setup](COBOL-SETUP.md) for platform-specific steps, measured times, current qualification and limitations. Older full/core/optional commands are retained.
+
+### Optional standard Go
+
+The explicit `go` language selection installs standard Go independently of TinyGo. `.go` retains the TinyGo default. See [Standard Go setup](GO-SETUP.md) for the six-host CLI qualification, the Windows ARM64 installer limitation and offline source restrictions.

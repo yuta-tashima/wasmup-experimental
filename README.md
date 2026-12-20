@@ -1,4 +1,4 @@
-# WASMUP v1.0.0-rc.5
+# WASMUP v1.0.0-rc.6
 
 WASMUP compiles C, C++, Rust, TinyGo, Zig, AssemblyScript and experimental COBOL to WebAssembly
 for WASI Preview 1 and runs the result with Wasmtime. Experimental Python uses WASI Preview 2. The
@@ -9,7 +9,7 @@ Experimental, the tested platform matrix and the remaining verification.
 
 Source-only prerelease supporting eight languages, including experimental Python and COBOL. Language availability varies by native host.
 
-The experimental Java preview introduced in rc.2 has been withdrawn. The current source builds on the six-language rc.1 baseline, retains experimental Python support from rc.3, and adds opt-in experimental COBOL. rc.5 extends the native COBOL setup to Linux and macOS. Historical commits and tags are retained; rc.2 is not recommended for use. The [polyglot example](examples/project-polyglot/) is included in this repository.
+The experimental Java preview introduced in rc.2 has been withdrawn. The current source builds on the six-language rc.1 baseline, retains experimental Python support from rc.3, and adds opt-in experimental COBOL. rc.5 extends the native COBOL setup to Linux and macOS. rc.6 adds the opt-in upstream standard Go backend alongside TinyGo; Go remains one language with two compiler choices. Historical commits and tags are retained; rc.2 is not recommended for use. The [polyglot example](examples/project-polyglot/) is included in this repository.
 
 ## Quick start
 
@@ -75,6 +75,26 @@ node setup.mjs --install-languages c cpp rust
 ```
 
 C/C++ share one installation step. COBOL is never selected automatically. AssemblyScript requires an absolute npm-cli.js path via --npm-cli. Existing setup commands remain available.
+
+### Standard Go (opt-in WASI Preview 1)
+
+Standard Go 1.27.4 is an additional compiler backend, not a ninth language.
+TinyGo remains the default for .go and go.mod. Install standard Go alone or
+select it in the optional-language menu:
+
+```sh
+node setup.mjs --install-language go
+node setup.mjs --with go "<retained-go-run>/result.json" run hello_go.go
+```
+
+The [six-host Go CI](https://github.com/yuta-tashima/wasmup-experimental/actions/runs/50595071966)
+passed native Windows x64/ARM64, Linux x64/ARM64 and macOS x64/ARM64
+compiler/runtime tests. POSIX CI exercised the ordinary-user installer and
+Easy Setup; Windows hosted runners exercised verified official SDK extraction
+and explicit CLI only. Windows x64 ordinary-user setup separately passed
+locally. Native Windows ARM64 ordinary-user installation is not yet qualified.
+The backend supports standard-library/local-module builds without external
+module downloads or cgo. See [Standard Go setup and limits](GO-SETUP.md).
 
 ### Experimental COBOL (WASI Preview 1)
 
