@@ -1,6 +1,6 @@
 # Experimental COBOL (WASI Preview 1)
 
-The unreleased rc.5 candidate targets native Windows x64, Linux x64/ARM64 and macOS x64/ARM64. Qualification is tracked below; Windows ARM64 COBOL is excluded, and WSL is not a substitute for a native host. It uses upstream GnuCOBOL 3.2 as an external COBOL-to-C translator, GMP 6.3.0 and libtool/libltdl 2.6.2, then WASI SDK 34.0 and Wasmtime 50.0.1. It is not a new COBOL compiler.
+rc.5 supports native Windows x64, Linux x64/ARM64 and macOS x64/ARM64 experimentally. Qualification is tracked below; Windows ARM64 COBOL is excluded, and WSL is not a substitute for a native host. It uses upstream GnuCOBOL 3.2 as an external COBOL-to-C translator, GMP 6.3.0 and libtool/libltdl 2.6.2, then WASI SDK 34.0 and Wasmtime 50.0.1. It is not a new COBOL compiler.
 
 ## Install and try
 
@@ -49,18 +49,18 @@ The first two print WASMUP COBOL OK and 0042. The third reads a line from standa
 
 ## Platforms and verification
 
-Current candidate integration: [GitHub Actions run 50573343141](https://github.com/yuta-tashima/wasmup-experimental/actions/runs/50573343141), tested commit 8d48333. These are observed results, not performance guarantees. Times cover the seven source-build and verification stages only, excluding downloads and prerequisite preparation.
+Release integration evidence: [GitHub Actions run 50573343141](https://github.com/yuta-tashima/wasmup-experimental/actions/runs/50573343141), tested commit 8d48333. These are observed results, not performance guarantees. Times cover the seven source-build and verification stages only, excluding downloads and prerequisite preparation.
 
 | Native host | Integrated result | Source-build time |
 | --- | --- | --- |
 | Windows x64 | 27 passed, 0 failed, 1 POSIX-only test skipped | 424 s (7 min 4 s) |
 | Linux x64 | 28 passed, 0 failed, 0 skipped | 81 s |
 | Linux ARM64 | 28 passed, 0 failed, 0 skipped | 50 s |
-| macOS Intel | C/C++ setup passed; GNU source download timed out on first attempt, retry requested | Pending |
+| macOS Intel | 28 passed, 0 failed, 0 skipped on retry | 280 s (4 min 40 s) |
 | macOS ARM64 | 28 passed, 0 failed, 0 skipped | 130 s |
 | Windows ARM64 | Excluded from COBOL | Not applicable |
 
-The rc.4 Windows x64 measurements were 679, 699, 712 and 814 seconds. The Windows hosted integration uses the documented explicit C/C++ installer and tests reuse of its verified receipt because the hosted runner is elevated; it does not qualify fresh standard-user Easy Setup. The earlier native portability probe passed on the four Linux/macOS hosts ([run 50568859793](https://github.com/yuta-tashima/wasmup-experimental/actions/runs/50568859793)). Windows ARM64 diagnostics found a native ARM64 GnuCOBOL executable but x64 PE binaries in the pinned WASI SDK 34.0 Windows ARM64 archive ([run 50569533023](https://github.com/yuta-tashima/wasmup-experimental/actions/runs/50569533023)). No claim is made about other SDK versions or full COBOL compatibility.
+Across the five enabled hosts, 139 tests passed, 0 failed and 1 POSIX-only test was skipped on Windows. The first macOS Intel attempt timed out downloading from the GNU server; the rerun of the same tested commit passed. The rc.4 Windows x64 measurements were 679, 699, 712 and 814 seconds. The Windows hosted integration uses the documented explicit C/C++ installer and tests reuse of its verified receipt because the hosted runner is elevated; it does not qualify fresh standard-user Easy Setup. The earlier native portability probe passed on the four Linux/macOS hosts ([run 50568859793](https://github.com/yuta-tashima/wasmup-experimental/actions/runs/50568859793)). Windows ARM64 diagnostics found a native ARM64 GnuCOBOL executable but x64 PE binaries in the pinned WASI SDK 34.0 Windows ARM64 archive ([run 50569533023](https://github.com/yuta-tashima/wasmup-experimental/actions/runs/50569533023)). No claim is made about other SDK versions or full COBOL compatibility.
 
 ## Scope
 

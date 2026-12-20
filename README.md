@@ -1,4 +1,4 @@
-# WASMUP v1.0.0-rc.5 (unreleased draft)
+# WASMUP v1.0.0-rc.5
 
 WASMUP compiles C, C++, Rust, TinyGo, Zig, AssemblyScript and experimental COBOL to WebAssembly
 for WASI Preview 1 and runs the result with Wasmtime. Experimental Python uses WASI Preview 2. The
@@ -7,9 +7,9 @@ Experimental, the tested platform matrix and the remaining verification.
 
 ## Current status
 
-rc.4 remains the published version while the rc.5 integration matrix is under review.
+Source-only prerelease supporting eight languages, including experimental Python and COBOL. Language availability varies by native host.
 
-The experimental Java preview introduced in rc.2 has been withdrawn. The current source builds on the six-language rc.1 baseline, retains experimental Python support from rc.3, and adds opt-in experimental COBOL. The rc.5 candidate extends the native COBOL setup to Linux and macOS. Historical commits and tags are retained; rc.2 is not recommended for use. The [polyglot example](examples/project-polyglot/) is included in this repository.
+The experimental Java preview introduced in rc.2 has been withdrawn. The current source builds on the six-language rc.1 baseline, retains experimental Python support from rc.3, and adds opt-in experimental COBOL. rc.5 extends the native COBOL setup to Linux and macOS. Historical commits and tags are retained; rc.2 is not recommended for use. The [polyglot example](examples/project-polyglot/) is included in this repository.
 
 ## Quick start
 
@@ -78,7 +78,11 @@ C/C++ share one installation step. COBOL is never selected automatically. Assemb
 
 ### Experimental COBOL (WASI Preview 1)
 
-The rc.5 candidate targets native Windows x64, Linux x64/ARM64 and macOS x64/ARM64. Windows ARM64 COBOL is excluded; other language support is unchanged. First-time installation builds upstream GnuCOBOL and its WASI runtime libraries locally; elapsed time varies considerably by host. See the [platform evidence and installation times](COBOL-SETUP.md#platforms-and-verification) and prepare the OS-specific prerequisites first.
+COBOL is supported experimentally on native Windows x64, Linux x64/ARM64 and macOS x64/ARM64.
+
+**Windows ARM64: COBOL is not supported in this release.** This restriction is specific to COBOL and does not change the existing support status of the other languages. WSL is not counted as native Windows support.
+
+First-time installation builds upstream GnuCOBOL and its WASI runtime libraries locally; elapsed time varies considerably by host. All five enabled native hosts passed the [COBOL integration tests](https://github.com/yuta-tashima/wasmup-experimental/actions/runs/50573343141). See the [platform evidence and installation times](COBOL-SETUP.md#platforms-and-verification) and prepare the OS-specific prerequisites first.
 
 ```sh
 node setup.mjs --install-language cobol

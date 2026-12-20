@@ -1,4 +1,4 @@
-# WASMUP v1.0.0-rc.5 (unreleased draft)
+# WASMUP v1.0.0-rc.5
 
 Extends opt-in experimental COBOL from Windows x64 to native Linux x64/ARM64 and macOS Intel/Apple Silicon. Windows ARM64 COBOL remains excluded; other language availability is unchanged. Existing rc.4 language selection and experimental Python support are retained.
 
@@ -8,7 +8,7 @@ Extends opt-in experimental COBOL from Windows x64 to native Linux x64/ARM64 and
 - Integration exercises language selection, fresh COBOL source build, receipt reuse, multi-source calls, decimal arithmetic, arguments and files. See [current evidence](COBOL-SETUP.md#platforms-and-verification).
 - Source-only distribution remains unchanged; generated Wasm and third-party toolchains are not included. See the [COBOL scope and license constraints](COBOL-SETUP.md).
 
-Release gate: the full five-host integration matrix must be reviewed before public release. Windows CI exercises the explicit common-toolchain installation and receipt reuse; fresh standard-user Easy Setup is not covered by that job. Preserve diagnostic history and the rc.4 release; no tag or release creation from this draft.
+Verification: [COBOL five-host integration](https://github.com/yuta-tashima/wasmup-experimental/actions/runs/50573343141) passed on all five enabled hosts (139 passed, 0 failed, 1 POSIX-only test skipped on Windows; macOS Intel passed on retry after a source-server connection timeout). Windows CI exercises the explicit common-toolchain installation and receipt reuse; fresh standard-user Easy Setup is not covered by that job. The rc.4 release and diagnostic history are retained. This does not qualify full COBOL language compatibility or all eight languages on all hosts.
 
 ---
 
