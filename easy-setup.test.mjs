@@ -382,7 +382,7 @@ test('native pinned receipt survives selection and use from two fresh shells', {
     copyFileSync(join(root, name), join(checkout, name));
   }
   mkdirSync(join(checkout, 'scripts'));
-  for (const name of [pinFile, 'install-python-toolchain.mjs', 'python-toolchain-pins.json', 'official-pins-go.json']) copyFileSync(join(root, 'scripts', name), join(checkout, 'scripts', name));
+  for (const name of [pinFile, 'install-python-toolchain.mjs', 'python-toolchain-pins.json', 'official-pins-go.json', 'official-pins-lua.json']) copyFileSync(join(root, 'scripts', name), join(checkout, 'scripts', name));
   const session = () => mkdtempSync(join(checkout, 'new shell '));
   const first = session();
   const second = session();
