@@ -48,6 +48,13 @@ if(win){
   node(['setup.mjs','--with','go',join(go,'result.json'),'run-project','examples/project-go/go.mod']);
   console.log('STANDARD_USER_GO_INSTALL_AND_EASY_SETUP_PASS');
 }
-const env={...process.env,WASMUP_STANDARD_GO_ROOT:sdk,WASMUP_STANDARD_GO_COMMON_ROOT:common,WASMUP_EASY_SETUP_TEST_RECEIPT:common};
+const env={...process.env,WASMUP_STANDARD_GO_ROOT:sdk,WASMUP_STANDARD_GO_COMMON_ROOT:common};
+if(win){
+  // The hosted runner is elevated and cannot qualify the normal-user
+  // Easy Setup receipt reuse. Keep its guard intact and omit only the
+  // actual ordinary-user integration test (mocked Easy Setup tests remain).
+  delete env.WASMUP_EASY_SETUP_TEST_RECEIPT;
+  console.log('WINDOWS_HOSTED_STANDARD_USER_EASY_SETUP_NOT_QUALIFIED');
+}else env.WASMUP_EASY_SETUP_TEST_RECEIPT=common;
 node(['--test','--test-concurrency=1','go-standard.test.mjs','go-standard.integration.test.mjs','cli.test.mjs','language-menu.test.mjs','language-selection.test.mjs','easy-setup.test.mjs'],env);
 console.log('STANDARD_GO_CLI_RUNTIME_PASS '+actual);

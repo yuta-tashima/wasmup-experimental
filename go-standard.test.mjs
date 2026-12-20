@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmdirSync, unlinkSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { buildStandardGo, selectStandardGo, standardGoEnv, standardGoSdkFromReceipt, standardGoVersion } from './go-standard.mjs';
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { detect, main } from './cli.mjs';
 
 test('standard Go keeps host overrides and network tools out of the build environment', () => {
@@ -24,7 +24,7 @@ test('explicit Go root does not change the legacy .go default', () => {
 });
 
 test('Go SDK version and host are checked, and both single/module builds are offline', t => {
-  const root = mkdtempSync(join(tmpdir(), 'wasmup-standard-go-unit-'));
+  const root = mkdtempSync(join(realpathSync.native(tmpdir()), 'wasmup-standard-go-unit-'));
   const goRoot = join(root, 'go'), bin = join(goRoot, 'bin'), src = join(goRoot, 'src');
   const work = join(root, 'work'), workspace = join(work, 'workspace'), source = join(root, 'source');
   const dirs = [goRoot, bin, src, work, workspace, source];
@@ -75,7 +75,7 @@ test('Go SDK version and host are checked, and both single/module builds are off
 });
 
 test('Go Easy Setup requires a matching successful receipt and fixed SDK root', t => {
-  const root = mkdtempSync(join(tmpdir(), 'wasmup-go-receipt-'));
+  const root = mkdtempSync(join(realpathSync.native(tmpdir()), 'wasmup-go-receipt-'));
   const dirs = [join(root,'tools'),join(root,'tools','go'),join(root,'tools','go','go')];
   for (const dir of dirs) mkdirSync(dir);
   const file=join(root,'result.json');
