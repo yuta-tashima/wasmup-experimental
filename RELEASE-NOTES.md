@@ -1,3 +1,36 @@
+# WASMUP v1.0.0-rc.8
+
+Adds experimental JavaScript and TypeScript via the upstream Jco 1.44.0
+toolchain and WASI Preview 2 Component Model. Eleven distinct languages,
+twelve selections (standard Go and TinyGo are two compiler choices).
+
+- Shared opt-in install for JavaScript and TypeScript; native Node.js/npm,
+  locked registry tarballs with SHA-512 integrity and no install scripts.
+  Acquires 32 verified upstream WASI 0.2.0 WIT files from the pinned official
+  componentize-py 0.26.0 crate, without installing Python. Relative Jco
+  and WIT paths in the receipt; WIT staged before componentization.
+- [Six-host CI](https://github.com/yuta-tashima/wasmup-experimental/actions/runs/50621958047)
+  on commit 0f4f991: Windows x64 42 pass / 2 skip; Windows ARM64 41 pass /
+  3 skip; Linux x64/ARM64 and macOS x64/ARM64 44 pass each. Total 259 pass,
+  zero fail, five intentional skips. Windows hosted runners qualified the
+  explicit CLI, not ordinary-user Easy Setup; POSIX qualified both. Windows
+  x64 ordinary-user Easy Setup passed locally, Windows ARM64 not yet qualified.
+- QuickJS supports explicit WASI stdout/stderr/stdin, argv, exit status and
+  local TypeScript module imports in tested commands. Windows ARM64 uses
+  QuickJS only; normal console.log is not supported by the tested QuickJS
+  path. StarlingMonkey supports ordinary console on all other five hosts.
+  Arbitrary Node.js or browser APIs, project installation, automatic
+  WIT discovery, general TypeScript type checking and directory mappings
+  are not verified. Trusted source only; build-time initialization may execute.
+- Windows x64 fresh Jco + WIT installation: 29.202 s, one measurement.
+  Local combined regression 58 pass, 0 fail, 0 skip.
+- Source-only MIT WASMUP code and pin metadata, no bundled packages, downloaded
+  WIT, generated Wasm or upstream runtime binaries. The output-specific
+  license obligations of embedded engines remain separate. See
+  [Jco setup](JAVASCRIPT-SETUP.md) and [source-only review](LICENSE-REVIEW.md).
+
+---
+
 # WASMUP v1.0.0-rc.7
 
 Adds opt-in experimental Fortran through the pinned upstream LFortran 0.71.0

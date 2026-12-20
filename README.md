@@ -1,22 +1,24 @@
-# WASMUP v1.0.0-rc.7
+# WASMUP v1.0.0-rc.8
 
 WASMUP compiles C, C++, Rust, Go (TinyGo or standard Go), Zig, AssemblyScript,
 experimental COBOL and experimental Fortran to WebAssembly for WASI Preview 1
-and runs the result with Wasmtime. Experimental Python uses WASI Preview 2. The
+and runs the result with Wasmtime. Experimental Python, JavaScript and TypeScript
+use WASI Preview 2 components. The
 [release candidate notes](RELEASE-NOTES.md) describe the changes from v0.9
 Experimental, the tested platform matrix and the remaining verification.
 
 ## Current status
 
-Source-only prerelease supporting nine distinct languages and ten language/toolchain selections (counting TinyGo and standard Go separately). Python, COBOL and Fortran are experimental. Availability varies by native host; this is not an all-language qualification on every platform.
+Source-only prerelease supporting eleven distinct languages and twelve language/toolchain selections (counting TinyGo and standard Go separately). Python, COBOL, Fortran, JavaScript and TypeScript are experimental. Availability varies by native host; this is not an all-language qualification on every platform.
 
-The experimental Java preview introduced in rc.2 has been withdrawn. The current source builds on the six-language rc.1 baseline, retains experimental Python support from rc.3, and adds opt-in experimental COBOL. rc.5 extends the native COBOL setup to Linux and macOS. rc.6 adds the opt-in upstream standard Go backend alongside TinyGo; Go remains one language with two compiler choices. rc.7 adds opt-in experimental Fortran on five native hosts. Historical commits and tags are retained; rc.2 is not recommended for use. The [polyglot example](examples/project-polyglot/) is included in this repository.
+The experimental Java preview introduced in rc.2 has been withdrawn. The current source builds on the six-language rc.1 baseline, retains experimental Python support from rc.3, and adds opt-in experimental COBOL. rc.5 extends the native COBOL setup to Linux and macOS. rc.6 adds the opt-in upstream standard Go backend alongside TinyGo; Go remains one language with two compiler choices. rc.7 adds opt-in experimental Fortran on five native hosts. rc.8 adds opt-in experimental JavaScript and TypeScript on six native hosts, sharing the Jco installation. Historical commits and tags are retained; rc.2 is not recommended for use. The [polyglot example](examples/project-polyglot/) is included in this repository.
 
 ## Quick start
 
 Use a trusted source checkout, a standard-user shell and native Node.js 22
-or 24. Run these commands from the source directory. The CLI uses Node's
-built-in modules and requires no npm dependencies.
+or 24. Run these commands from the source directory. The base CLI uses Node's
+built-in modules and requires no npm dependencies. Optional AssemblyScript
+and Jco use separately installed, pinned npm packages.
 
 ```sh
 node setup.mjs --check
@@ -62,7 +64,8 @@ node setup.mjs --with rust "/path/to/rust-run/result.json" run hello.rs
 ```
 
 Use the [optional-language guide](EASY-SETUP.md#optional-languages) for
-Rust, TinyGo, standard Go, Zig, AssemblyScript and experimental Fortran, including direct installer links and
+Rust, TinyGo, standard Go, Zig, AssemblyScript, experimental Fortran,
+JavaScript and TypeScript, including direct installer links and
 the explicit `--install-language` commands.
 
 ### Select languages before installation
@@ -75,7 +78,7 @@ node setup.mjs --plan-languages c cpp rust
 node setup.mjs --install-languages c cpp rust
 ```
 
-C/C++ share one installation step. COBOL and Fortran are never selected automatically. AssemblyScript requires an absolute npm-cli.js path via --npm-cli. Existing setup commands remain available.
+C/C++ share one installation step; JavaScript/TypeScript share a separate Jco installation step. COBOL, Fortran and Jco are never selected automatically. AssemblyScript, JavaScript and TypeScript require an absolute npm-cli.js path via --npm-cli. Existing setup commands remain available.
 
 ### Standard Go (opt-in WASI Preview 1)
 
@@ -119,6 +122,38 @@ STOP exit status. Legacy labeled DO, guest stdin/arguments, file access,
 multi-file projects and general Fortran compatibility are not supported.
 See [Fortran setup, measurements and limitations](FORTRAN-SETUP.md) and
 [the four-host POSIX qualification](https://github.com/yuta-tashima/wasmup-experimental/actions/runs/50615015389).
+
+### Experimental JavaScript and TypeScript (WASI Preview 2)
+
+Install the common runtime first, then opt in to the official Jco toolchain
+(1.44.0). Both languages share one pinned installer and WIT command world;
+TypeScript is distinct from AssemblyScript. The installer downloads the WIT
+definitions without installing Python or a new custom compiler.
+
+~~~sh
+node setup.mjs --install-languages javascript typescript --npm-cli "/absolute/path/to/npm-cli.js"
+node setup.mjs --with javascript "<retained-jco-run>/result.json" run research/javascript/console-cli.js
+node setup.mjs --with typescript "<retained-jco-run>/result.json" run research/javascript/console-cli.ts
+~~~
+
+The [six-host CI](https://github.com/yuta-tashima/wasmup-experimental/actions/runs/50621958047)
+passed native Jco CLI/runtime tests on Windows x64/ARM64, Linux x64/ARM64 and
+macOS x64/ARM64: 259 passed, 0 failed, 5 intentional skips. On Windows ARM64,
+use QuickJS and the direct WASI examples below instead of console examples:
+
+~~~sh
+node setup.mjs --with javascript "<retained-jco-run>/result.json" run research/javascript/hello-wasi.js
+node setup.mjs --with typescript "<retained-jco-run>/result.json" run research/javascript/hello-wasi.ts
+~~~
+
+StarlingMonkey is the default on the other five hosts. QuickJS supports
+explicit WASI imports, not ordinary console.log in the tested path.
+Windows hosted runners used explicit CLI, not ordinary-user Easy Setup;
+Windows x64 Easy Setup passed locally, while native Windows ARM64 Easy
+Setup remains unqualified. POSIX CI tested Easy Setup for both languages.
+This is not full Node.js, browser JavaScript or TypeScript project
+compatibility. Type annotations are transpiled but not type-checked.
+See [Jco setup, test scope and limitations](JAVASCRIPT-SETUP.md).
 
 ### Experimental COBOL (WASI Preview 1)
 
@@ -193,5 +228,5 @@ See [release notes](RELEASE-NOTES.md) and the [COBOL platform evidence](COBOL-SE
 
 The source distribution includes the MIT license and third-party notices.
 Toolchains and their archives are fetched directly from upstream when
-requested. Receipts stay with installed tools; new Python receipts store relative toolchain paths.
+requested. Receipts stay with installed tools; new Python and Jco receipts store relative toolchain paths.
 [Upstream notices](THIRD-PARTY-NOTICES.md) · [License review](LICENSE-REVIEW.md)

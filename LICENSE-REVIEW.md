@@ -158,3 +158,47 @@ Preserve notices and review exact terms before separately redistributing
 such artifacts. This review is not legal advice.
 
 See [third-party notices](THIRD-PARTY-NOTICES.md) for exact-version references.
+
+## v1.0.0-rc.8 Jco source-only scope
+
+Inspected the exact locally installed npm packages (Jco 1.44.0, ComponentizeJS
+0.25.1 and compatibility package 0.19.3, componentize-qjs 0.6.2 including
+native Windows x64 binding, and Wizer 10.0.0). Jco manifest and both
+ComponentizeJS LICENSE files identify Apache-2.0 with LLVM exception.
+ComponentizeJS npm manifests omit the license field but the installed
+license text is present. componentize-qjs manifest/LICENSE are Apache-2.0;
+Wizer manifest reports Apache-2.0 and its installed LICENSE.md includes the
+LLVM exception. The pinned componentize-py crate's Cargo manifest declares
+Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT; its source LICENSE
+is downloaded and verified alongside WIT inputs.
+
+The exact npm v3 lock comprises 220 non-root entries with HTTPS npm registry
+tarball URLs and SHA-512 integrity. Stated metadata: MIT 138, Apache-2.0 40,
+Apache-2.0 with LLVM exception 34, BlueOak-1.0.0 2, BSD-3-Clause 1,
+BSD-2-Clause 2, 0BSD 1, and 2 missing (the two ComponentizeJS packages whose
+LICENSE files were inspected). This is package metadata, not a complete
+list of every statically embedded component in upstream binaries.
+
+WASMUP ships only its own orchestration code, original examples, installer
+pin metadata and documentation. Upstream npm packages and the crate WIT are
+downloaded locally by the user; no upstream package, copied WIT, toolchain
+binary, or generated Wasm is included. The installer does not modify or
+repackage the upstream toolchain, and retains the source license. Source-only
+MIT distribution is the reviewed scope, not legal advice or clearance for
+separately conveyed generated components.
+
+ComponentizeJS embeds the StarlingMonkey/SpiderMonkey engine; componentize-qjs
+embeds a QuickJS engine and its supporting runtime. Their output is not simply
+the user's source code. The applicable engine, runtime, transitive dependency,
+copyright notices and source-availability requirements (including any
+MPL-covered code in a particular artifact) must be reviewed before distributing
+those outputs. No complete output-specific SBOM or corresponding-source
+package is asserted. Do not redistribute tool caches based on this review.
+
+Upstream references: [Jco](https://github.com/bytecodealliance/jco),
+[ComponentizeJS](https://github.com/bytecodealliance/ComponentizeJS),
+[StarlingMonkey](https://github.com/bytecodealliance/StarlingMonkey),
+[componentize-qjs](https://github.com/andreiltd/componentize-qjs),
+[QuickJS](https://github.com/quickjs-ng/quickjs),
+[Wizer](https://github.com/bytecodealliance/wizer),
+[componentize-py](https://github.com/bytecodealliance/componentize-py).

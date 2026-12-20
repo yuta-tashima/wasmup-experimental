@@ -1,8 +1,9 @@
-# Experimental JavaScript / TypeScript (qualification candidate)
+# Experimental JavaScript / TypeScript (rc.8)
 
-This is an opt-in source-level experiment, not part of the Fortran rc.7 release.
-Only native Windows x64 has been exercised. The language selection and receipt
-integration have been tested locally. Other native hosts remain qualification candidates.
+This is an opt-in source-level experiment in rc.8. All six native hosts
+passed Jco CLI/runtime qualification. Ordinary-user receipt-based Easy Setup
+passed on Linux and macOS (both x64/ARM64) and locally on Windows x64.
+Windows ARM64 ordinary-user Easy Setup remains unqualified.
 
 ## Install
 
@@ -39,7 +40,7 @@ node setup.mjs --with javascript <Jco-retained-run> run research/javascript/cons
 node setup.mjs --with typescript <Jco-retained-run> run research/javascript/console-cli.ts
 ```
 
-On Windows ARM64 (unqualified), the default is QuickJS; use hello-wasi.js or
+On Windows ARM64, the default is QuickJS; use hello-wasi.js or
 hello-wasi.ts instead of console examples. On all other hosts the default is
 StarlingMonkey. For custom WIT or explicit backend, select the existing common
 runtime and Jco CLI entry directly:
@@ -96,11 +97,19 @@ language-specific selectors. No default .ts dispatch change.
 - Windows x64: Jco QuickJS command (JS, TS, arguments, stdin, stdout, stderr,
   controlled failure exit code 1, one local TS import); StarlingMonkey ordinary
   JS console tested through WASMUP CLI.
-- Linux x64/ARM64, macOS x64/ARM64: package availability only.
-- Windows ARM64: QuickJS binding package present, no native qualification;
+- Linux x64/ARM64, macOS x64/ARM64: native CLI and Easy Setup passed, 44 tests per host.
+- Windows ARM64: native QuickJS command and local TS import passed;
   StarlingMonkey Wizer win32-arm64 is absent and selection rejects it.
 
-Before release review upstream engine and transitive license terms,
-pins, artifact notices and six-host integration. The lock records npm license
-metadata; this is not a complete license inventory of embedded runtimes. Keep source-only release and do not certify
-generated Wasm redistribution.
+The exact public [qualification run](https://github.com/yuta-tashima/wasmup-experimental/actions/runs/50621958047)
+on commit 0f4f991 passed 259 tests, failed 0 and skipped 5. Windows x64 had
+42 passes and two skips (ordinary-user setup checks); Windows ARM64 had 41
+passes and three skips (also the unsupported StarlingMonkey console check).
+Both hosted Windows runners explicitly install the pinned toolchain rather
+than bypassing standard-user Easy Setup guards. Local Windows x64 regression
+passed 58 tests including existing Go and Fortran.
+
+The [source-only license review](LICENSE-REVIEW.md) covers this release scope.
+The lock records npm license metadata; it is not a complete inventory of
+embedded runtimes. Review exact output-specific upstream terms before
+redistributing generated Wasm or downloaded toolchains.

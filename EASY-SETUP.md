@@ -102,6 +102,8 @@ node setup.mjs --with assemblyscript "/path/to/as-run" run hello_as.ts
 ```
 
 Fortran supports only `doctor`, `build` and `run` for single source files.
+JavaScript and TypeScript use the separate Jco receipt and support the same
+three commands for WIT-defined source modules, not project commands.
 For project-capable backends, the same prefix works with `build-project`
 and `run-project`. Use the corresponding project manifest:
 
@@ -136,6 +138,7 @@ node setup.mjs --install-language go
 node setup.mjs --install-language fortran
 node setup.mjs --install-language zig
 node setup.mjs --install-language assemblyscript --npm-cli "/absolute/path/to/npm-cli.js"
+node setup.mjs --install-languages javascript typescript --npm-cli "/absolute/path/to/npm-cli.js"
 ```
 
 | Language | Prerequisites and platform limits |
@@ -167,7 +170,7 @@ this candidate, including standard-user use of the optional-language commands.
 
 ## Select only the languages you need
 
-Run node setup.mjs --choose-languages in an interactive terminal. A confirmation is required before installation. Use node setup.mjs --plan-languages c cpp rust to preview the steps without installing, or node setup.mjs --install-languages c cpp rust to execute the plan. C and C++ share one step; no COBOL installation is triggered unless explicitly selected. AssemblyScript requires --npm-cli followed by an absolute npm-cli.js path.
+Run node setup.mjs --choose-languages in an interactive terminal. A confirmation is required before installation. Use node setup.mjs --plan-languages c cpp rust to preview the steps without installing, or node setup.mjs --install-languages c cpp rust to execute the plan. C and C++ share one step; no COBOL installation is triggered unless explicitly selected. AssemblyScript, JavaScript and TypeScript require --npm-cli followed by an absolute npm-cli.js path. Selecting both JavaScript and TypeScript installs Jco once.
 
 COBOL is experimental. rc.5 supports native Windows x64, Linux x64/ARM64 and macOS x64/ARM64 experimentally. It is not enabled on Windows ARM64. It locally builds upstream source, reusing a verified common WASI SDK/Wasmtime installation when available. Time depends on the host and excludes prerequisite preparation. On Linux/macOS, install the native COBOL build prerequisites before selecting it. See [COBOL setup](COBOL-SETUP.md) for platform-specific steps, measured times, current qualification and limitations. Older full/core/optional commands are retained.
 
@@ -183,3 +186,22 @@ HTTPS access to pinned upstream micromamba, conda-forge and Binaryen assets,
 and a separately selected common WASI SDK/Wasmtime runtime for execution.
 Windows x64 and Linux/macOS x64/ARM64 were qualified for the narrow
 single-file adapter; Windows ARM64 is excluded. See [Fortran setup](FORTRAN-SETUP.md).
+
+### Optional experimental JavaScript and TypeScript
+
+With a ready common runtime selection, install one or both with
+`--install-languages javascript typescript --npm-cli <absolute-npm-cli.js>`.
+The shared installer uses the already installed native Node.js and npm,
+HTTPS access to npm and crates.io, and native curl and tar. No Python compiler
+is needed for Jco. Use the printed retained run or result.json:
+
+~~~sh
+node setup.mjs --with javascript "<retained-jco-run>" run research/javascript/console-cli.js
+node setup.mjs --with typescript "<retained-jco-run>" run research/javascript/console-cli.ts
+~~~
+
+Windows ARM64 uses QuickJS by default; replace the console examples with
+research/javascript/hello-wasi.js and hello-wasi.ts. The native CLI tests
+passed on six hosts, ordinary-user Easy Setup on four POSIX hosts and
+locally on Windows x64; Windows ARM64 ordinary-user Easy Setup has not
+been qualified. See [Jco setup](JAVASCRIPT-SETUP.md).
