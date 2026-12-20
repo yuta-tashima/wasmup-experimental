@@ -11,7 +11,7 @@ export function buildCobol(source, output, modules = []) {
   if (inputs.some(input => !['.cob','.cbl'].includes(extname(input).toLowerCase()) || !existsSync(input) || !statSync(input).isFile())) throw Error('Invalid COBOL source');
   if (existsSync(target)) throw Error('Output already exists');
   const script = resolve(root,'research/cobol/build-linked.sh');
-  const r = spawnSync(bash, win?['-lc','exec bash "$0" "$@"',script,target,...inputs]:[script,target,...inputs], {cwd:root, shell:false, stdio:'inherit', env:{...process.env,MSYSTEM:'UCRT64',CHERE_INVOKING:'1',LANG:'C',WASMUP_NODE:process.execPath,PATH:dirname(bash)+(win?';':':')+process.env.PATH}});
+  const r = spawnSync(bash, win?['-lc','exec bash "$0" "$@"',script,target,...inputs]:[script,target,...inputs], {cwd:root, shell:false, stdio:'inherit', env:{...process.env,...(win?{MSYSTEM:'UCRT64',CHERE_INVOKING:'1',PATH:dirname(bash)+';'+process.env.PATH}:{}),LANG:'C',WASMUP_NODE:process.execPath}});
   if (r.error || r.status !== 0) throw Error('COBOL build failed: '+(r.error?.message ?? r.status));
   if (!existsSync(target) || !statSync(target).size) throw Error('Missing Wasm output');
   return target;

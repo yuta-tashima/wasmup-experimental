@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CI-only portability helpers; release setup remains intentionally Windows x64.
+# Native host portability helpers; Windows ARM64 remains diagnostic-only.
 case "$(uname -s)" in
   MSYS*|MINGW*|CLANG*) COBOL_EXE=.exe; cobol_path(){ cygpath -u "$1"; }; cobol_native_path(){ cygpath -w "$1"; } ;;
   Linux|Darwin) COBOL_EXE=; cobol_path(){ printf '%s\n' "$1"; }; cobol_native_path(){ printf '%s\n' "$1"; } ;;

@@ -1,7 +1,13 @@
 import {sandboxToolchain} from './sandbox-toolchain.mjs';
+import {privateDirectory} from './easy-setup-host.mjs';
 import {spawnSync} from 'node:child_process';
-import {readFileSync,readdirSync,existsSync,realpathSync,mkdirSync,writeFileSync} from 'node:fs';
+import {readFileSync,readdirSync,existsSync,realpathSync,lstatSync,mkdirSync,writeFileSync} from 'node:fs';
 import {join,resolve,relative,dirname,isAbsolute} from 'node:path';
+export function ensureCobolSandbox(sandbox){
+ // Match Easy Setup's private directory contract; never fix permissions silently.
+ if(!lstatSync(sandbox,{throwIfNoEntry:false})) mkdirSync(sandbox,{mode:0o700});
+ privateDirectory(sandbox);
+}
 export function cobolSetup(args,root){
   const win=process.platform==='win32';
  if(!(win&&process.arch==='x64'||['linux','darwin'].includes(process.platform)&&['x64','arm64'].includes(process.arch)))throw Error('Unsupported COBOL host');
@@ -26,7 +32,7 @@ export function cobolSetup(args,root){
 
  if(args[0]==='--install-language'){
   if(args.length!==2) throw Error('Usage: setup.mjs --install-language cobol');
-  mkdirSync(sandbox,{recursive:true});
+  ensureCobolSandbox(sandbox);
   const shared=common();
   function fresh(prefix,command,argv,env=process.env){
    const before=new Set(readdirSync(sandbox));
@@ -56,7 +62,8 @@ export function cobolSetup(args,root){
   const [,,file,action,...rest]=args;
   if(!file||!['build','run'].includes(action)||!rest.length) throw Error('Usage: setup.mjs --with cobol <selection.json> build/run <sources>');
   const base=dirname(resolve(file)), receipt=JSON.parse(readFileSync(resolve(file),'utf8'));
-  if(receipt.schemaVersion!==1||receipt.host!==host) throw Error('Invalid COBOL selection');
+  if(receipt.schemaVersion!==1||receipt.host!==host||(!win&&!receipt.common)) throw Error('Invalid COBOL selection');
+  privateDirectory(sandbox);
   function local(value){
    if(typeof value!=='string'||isAbsolute(value)) throw Error('Expected relative path');
    const p=realpathSync(resolve(base,value)), rel=relative(realpathSync(sandbox),p);
